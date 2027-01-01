@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.26.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.27.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -235,10 +235,10 @@
     <div class="charlist" id="charList" style="margin-top:12px"></div>
   </div>
 
-  <!-- 4. 剧情玩法 -->
+  <!-- 4. 成为角色 -->
   <div class="card">
-    <h2><span class="idx">04</span> 剧情玩法</h2>
-    <p class="hint">想<b>玩原著剧情、不用自己想剧情</b>就在这里定好：成为谁、从哪一幕开始、跟原著跟多紧。定好后，后面生成角色卡、世界书、开场白和导出都会按这个玩法来。</p>
+    <h2><span class="idx">04</span> 让 user 成为书中角色</h2>
+    <p class="hint">想<b>代替女主（或任何角色）走原著剧情</b>，生成之前先在这里开启：后面角色卡、世界书剧情生成时，会自动把她换成 <b>{{user}}</b>，不生成她的独立条目。不勾就是普通提取，什么都不换。</p>
     <div class="field" style="margin-bottom:12px">
       <label class="toggle"><input type="checkbox" id="userBecome"> 让 user 成为书中一个角色（默认女主，走原著剧情）</label>
       <div id="userBecomeBox" style="display:none;margin-top:8px">
@@ -251,62 +251,6 @@
           <span id="userBecomeMsg" class="faint" style="font-size:12px"></span>
         </div>
       </div>
-    </div>
-    <div class="field" style="margin-bottom:12px">
-      <label>剧情起点（留空=从原著开头走；填场景或章节，如：两人成亲当晚 / 决裂后第一次重逢 / 第30章男主受伤被救）</label>
-      <div class="btnrow" style="margin-top:0">
-        <input type="text" id="plotStart" class="mono" style="flex:1;min-width:180px" placeholder="如：两人成亲当晚" autocomplete="off">
-        <button class="ghost" id="plotNodesBtn" type="button">帮我列关键节点</button>
-      </div>
-      <div id="plotNodes" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"></div>
-      <span id="plotNodesMsg" class="faint" style="font-size:12px"></span>
-    </div>
-    <div class="field" style="margin-bottom:12px">
-      <label>跟随程度</label>
-      <div class="btnrow" style="margin-top:0">
-        <label class="toggle"><input type="radio" name="followMode" id="followStrict"> 严格跟原著</label>
-        <label class="toggle"><input type="radio" name="followMode" id="followLoose" checked> 大致跟（推荐）</label>
-        <label class="toggle"><input type="radio" name="followMode" id="followFree"> 只借设定自由发挥</label>
-      </div>
-    </div>
-    <label class="toggle"><input type="checkbox" id="antiSpoiler" checked> 防剧透（起点之后的剧情不提前说破，角色不知道未来）</label>
-    <div class="row" style="margin-top:14px">
-      <div class="field">
-        <label>给谁写开场白（填角色名，留空则用当前角色卡）</label>
-        <input type="text" id="fmChar" class="mono" placeholder="如：沈砚" autocomplete="off">
-      </div>
-      <div class="field">
-        <label>视角 / 人称</label>
-        <select id="fmView" class="mono">
-          <option value="second" selected>第二人称（对着 {{user}} 说 / 描写）</option>
-          <option value="first">第一人称（角色「我」的口吻）</option>
-          <option value="third">第三人称（旁白式）</option>
-        </select>
-      </div>
-    </div>
-    <div class="field">
-      <label>开场情境（选了上面的节点会自动填；也可自己写，留空则 AI 安排初见场景）</label>
-      <textarea id="fmScene" rows="2" placeholder="例：雨夜，{{user}} 抱着一只木匣推开旧书铺的门，第一次见到沈砚。"></textarea>
-    </div>
-    <div class="btnrow" style="margin-top:0;margin-bottom:6px">
-      <label class="toggle"><input type="checkbox" id="fmUseNovel" checked> 结合小说世界观与文风</label>
-      <label class="toggle"><input type="checkbox" id="fmNsfw"> 包含 NSFW</label>
-    </div>
-    <div class="btnrow">
-      <button class="primary" id="fmBtn" type="button">生成这一条开场白</button>
-      <span id="fmMsg" class="faint" style="font-size:12px"></span>
-    </div>
-    <div class="log" id="fmLog"></div>
-    <div class="field" style="margin-top:16px">
-      <textarea id="fmOut" class="out" spellcheck="false" placeholder="生成的开场白会显示在这里，并自动攒进下面的列表…"></textarea>
-    </div>
-    <div class="btnrow">
-      <button class="ghost" id="fmCopy">复制</button>
-      <button class="ghost" id="fmDl">下载 .txt</button>
-    </div>
-    <div class="field" style="margin-top:14px">
-      <label>开场白列表（第一条是主线，其余是备选开场白；进酒馆左右滑换线，卡不用重做）</label>
-      <div id="greetList"></div>
     </div>
   </div>
 
@@ -517,9 +461,71 @@
     </div>
   </div>
 
+  <!-- 8. 剧情玩法 -->
+  <div class="card">
+    <h2><span class="idx">08</span> 剧情玩法</h2>
+    <p class="hint">07 扫好剧情后，在这里<b>选节点攒开场白</b>：点一个节点生成一条开场白，想玩几条线攒几条，导出后进酒馆左右滑换线，卡不用重做。</p>
+    <div class="field" style="margin-bottom:12px">
+      <label>剧情起点（留空=从原著开头走；填场景或章节，如：两人成亲当晚 / 决裂后第一次重逢 / 第30章男主受伤被救）</label>
+      <div class="btnrow" style="margin-top:0">
+        <input type="text" id="plotStart" class="mono" style="flex:1;min-width:180px" placeholder="如：两人成亲当晚" autocomplete="off">
+        <button class="ghost" id="plotNodesBtn" type="button">帮我列关键节点</button>
+      </div>
+      <div id="plotNodes" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px"></div>
+      <span id="plotNodesMsg" class="faint" style="font-size:12px"></span>
+    </div>
+    <div class="field" style="margin-bottom:12px">
+      <label>跟随程度</label>
+      <div class="btnrow" style="margin-top:0">
+        <label class="toggle"><input type="radio" name="followMode" id="followStrict"> 严格跟原著</label>
+        <label class="toggle"><input type="radio" name="followMode" id="followLoose" checked> 大致跟（推荐）</label>
+        <label class="toggle"><input type="radio" name="followMode" id="followFree"> 只借设定自由发挥</label>
+      </div>
+    </div>
+    <label class="toggle"><input type="checkbox" id="antiSpoiler" checked> 防剧透（起点之后的剧情不提前说破，角色不知道未来）</label>
+    <div class="row" style="margin-top:14px">
+      <div class="field">
+        <label>给谁写开场白（填角色名，留空则用当前角色卡）</label>
+        <input type="text" id="fmChar" class="mono" placeholder="如：沈砚" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>视角 / 人称</label>
+        <select id="fmView" class="mono">
+          <option value="second" selected>第二人称（对着 {{user}} 说 / 描写）</option>
+          <option value="first">第一人称（角色「我」的口吻）</option>
+          <option value="third">第三人称（旁白式）</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>开场情境（选了上面的节点会自动填；也可自己写，留空则 AI 安排初见场景）</label>
+      <textarea id="fmScene" rows="2" placeholder="例：雨夜，{{user}} 抱着一只木匣推开旧书铺的门，第一次见到沈砚。"></textarea>
+    </div>
+    <div class="btnrow" style="margin-top:0;margin-bottom:6px">
+      <label class="toggle"><input type="checkbox" id="fmUseNovel" checked> 结合小说世界观与文风</label>
+      <label class="toggle"><input type="checkbox" id="fmNsfw"> 包含 NSFW</label>
+    </div>
+    <div class="btnrow">
+      <button class="primary" id="fmBtn" type="button">生成这一条开场白</button>
+      <span id="fmMsg" class="faint" style="font-size:12px"></span>
+    </div>
+    <div class="log" id="fmLog"></div>
+    <div class="field" style="margin-top:16px">
+      <textarea id="fmOut" class="out" spellcheck="false" placeholder="生成的开场白会显示在这里，并自动攒进下面的列表…"></textarea>
+    </div>
+    <div class="btnrow">
+      <button class="ghost" id="fmCopy">复制</button>
+      <button class="ghost" id="fmDl">下载 .txt</button>
+    </div>
+    <div class="field" style="margin-top:14px">
+      <label>开场白列表（第一条是主线，其余是备选开场白；进酒馆左右滑换线，卡不用重做）</label>
+      <div id="greetList"></div>
+    </div>
+  </div>
+
   <!-- 7. 文风蒸馏 -->
   <div class="card">
-    <h2><span class="idx">08</span> 文风蒸馏</h2>
+    <h2><span class="idx">09</span> 文风蒸馏</h2>
     <p class="hint">抽样分析全书写作风格（视角 / 句式 / 用词 / 节奏 / 情感表达等），产出一份可直接粘贴给 AI 的「文风提示词」，让它照着写出原作风味。只做风格抽象，不摘抄原文。</p>
     <div class="btnrow" style="margin-top:0;margin-bottom:6px">
       <label class="toggle"><input type="checkbox" id="styleNsfw"> 包含情欲描写文风</label>
@@ -547,7 +553,7 @@
 
   <!-- 9. 打包导出 -->
   <div class="card">
-    <h2><span class="idx">09</span> 打包导出</h2>
+    <h2><span class="idx">10</span> 打包导出</h2>
     <p class="hint">流程最后一步：把上面生成好的角色卡、世界书、文风打包成一张<b>酒馆可直接导入的完整角色卡</b>（世界书内嵌绑定，文风自动写入条目）。角色描述只放标了「角色描述」的人，绿灯/蓝灯角色各自一条进内嵌世界书，不再全挤在描述里。缺哪部分就只打包已有的。</p>
     <div class="field" style="margin-bottom:10px">
       <label>角色卡命名（留空用角色名；导出文件名和卡内名字都用这个）</label>
@@ -573,7 +579,7 @@
 
   <!-- 10. 自检 -->
   <div class="card">
-    <h2><span class="idx">10</span> 自检</h2>
+    <h2><span class="idx">11</span> 自检</h2>
     <p class="hint">对照原文检查已生成的角色卡 / 世界书条目有没有 OOC、经历互串、与原文冲突的错误，给出问题日志和修正后的成品。先「扫描当前内容」，勾选要查的项，再「开始自检」（只查勾选的，省 token）。不含历史记录。</p>
     <div class="btnrow" style="margin-top:0">
       <button class="ghost" id="checkScanBtn" type="button">扫描当前内容</button>
@@ -593,7 +599,7 @@
 
   <!-- 11. 历史记录 -->
   <div class="card">
-    <h2><span class="idx">11</span> 历史记录</h2>
+    <h2><span class="idx">12</span> 历史记录</h2>
     <p class="hint">每次生成的角色卡会自动存到这里（本机浏览器，最多 30 条）。点「查看」读回上方输出框。</p>
     <div class="btnrow" style="margin-top:0">
       <button class="ghost" id="histClear" type="button">清空全部</button>
@@ -604,7 +610,7 @@
 
   <!-- 12. 报错自查 -->
   <div class="card">
-    <h2><span class="idx">12</span> 报错自查</h2>
+    <h2><span class="idx">13</span> 报错自查</h2>
     <p class="hint">遇到报错先对照下面几条，多数能自己解决。</p>
     <details class="adv"><summary>Load failed / 网络错误 / 请求发不出去</summary>
       <div class="warnbox" style="margin-top:8px">请求没到服务器，通常是浏览器拦截：① 若用的是 http 接口，别在 https 页面里调（混合内容会被拦）；② 接口需支持跨域（CORS），不支持的换一个；③ 本地接口请确认它确实在运行。与模型、参数无关，别在那上面找原因。</div>
@@ -2367,7 +2373,7 @@ function renderPlotStartBtns(){
   const box=$("plotStartBtns"); if(!box) return; box.innerHTML="";
   const list=plotEntries(); if(!list.length) return;
   const lab=document.createElement("span"); lab.className="faint"; lab.style.fontSize="12px";
-  lab.textContent="从剧情节点开局（点一个跳到 04 生成开场白）："; box.appendChild(lab);
+  lab.textContent="从剧情节点开局（点一个跳到 08 生成开场白）："; box.appendChild(lab);
   list.forEach(e=>{
     const b=document.createElement("button"); b.type="button"; b.className="ghost";
     b.textContent="从这里开局 · "+String(e.title||"").replace(/^剧情·/,"");
