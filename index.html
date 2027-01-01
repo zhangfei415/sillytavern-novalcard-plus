@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.12.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.13.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -989,19 +989,19 @@ $("scanBtn").onclick=async()=>{
   // 快速扫描：全书均匀抽样、一次请求，只列主要几个角色
   if($("scanFast") && $("scanFast").checked){
     clearLog("scanLog"); characters=[]; selectedNames=[]; extractedCards={}; scanState=null; renderChars(); updateGenBtn();
-    const BUDGET=72000, PARTS=9;
-    let sample=text;
-    if(text.length>BUDGET){
-      const each=Math.floor(BUDGET/PARTS), pieces=[];
+    const PARTS=6;
+    const makeSample=(budget)=>{
+      if(text.length<=budget) return text;
+      const each=Math.floor(budget/PARTS), pieces=[];
       for(let k=0;k<PARTS;k++){
         const start=Math.floor((text.length-each)*k/(PARTS-1));
         pieces.push("【抽样 "+(k+1)+"/"+PARTS+"】\n"+text.slice(start,start+each));
       }
-      sample=pieces.join("\n\n……\n\n");
-    }
+      return pieces.join("\n\n……\n\n");
+    };
     const stageLineFast = $("scanStage").checked
       ? "若某个主要角色在文中有明显不同的人生阶段，请分别列出并在名字后加括号标注阶段。\n" : "";
-    const promptFast =
+    const makePromptFast=(sample)=>
       "下面是从一本小说全书均匀抽取的若干片段（短篇则为全文）。只列出**最主要的几个角色**：主角、核心配角、主要反派，最多 8 个，宁缺毋滥。\n"+
       "**不要**列普通配角、NPC、龙套、路人、只被提名的人。只在单个片段出现、看不出贯穿主线的人不要列。\n"+
       stageLineFast+
@@ -1009,13 +1009,28 @@ $("scanBtn").onclick=async()=>{
       "直接输出 JSON 数组本身，不要代码块，不要解释。\n\n文本：\n"+sample;
     try{
       $("scanMsg").innerHTML='<span class="spinner"></span>大致扫描主要角色…';
-      logTo("scanLog","大致扫描：全书抽样约 "+sample.length+" 字，一次请求，只列主要几个角色…");
-      const rawFast=await retry(
-        ()=>chat(userMsgs(promptFast),{maxTokens:4000,signal}),
-        {onWait:(n,code,w)=>logTo("scanLog","HTTP "+code+"，"+(w/1000)+"s 后重试("+n+")","e")}
-      );
-      const arrFast=extractJsonArray(rawFast);
-      if(!Array.isArray(arrFast)) throw new Error("模型返回解析失败，可重试，或改用详细扫描");
+      // 抽样量逐档减小自动重试：上下文太长导致模型失败时，自动换更小的抽样
+      let arrFast=null, lastErr=null;
+      for(const budget of [24000,12000,6000]){
+        if(signal.aborted) break;
+        const sample=makeSample(budget);
+        logTo("scanLog","大致扫描：全书抽样约 "+sample.length+" 字，一次请求，只列主要几个角色…");
+        try{
+          const rawFast=await retry(
+            ()=>chat(userMsgs(makePromptFast(sample)),{maxTokens:2000,signal}),
+            {onWait:(n,code,w)=>logTo("scanLog","HTTP "+code+"，"+(w/1000)+"s 后重试("+n+")","e")}
+          );
+          arrFast=extractJsonArray(rawFast);
+          if(Array.isArray(arrFast)) break;
+          lastErr=new Error("模型返回解析失败");
+          logTo("scanLog","这次返回解析失败，自动减小抽样重试…","e");
+        }catch(err){
+          if(isAbort(err,signal)) throw err;
+          lastErr=err;
+          logTo("scanLog","这次失败（"+err.message+"），自动减小抽样重试…","e");
+        }
+      }
+      if(!Array.isArray(arrFast)) throw (lastErr||new Error("大致扫描失败，可改用详细扫描"));
       const seenFast=new Set();
       characters=arrFast.map(c=>{
         const name=(typeof c==="string")?c:(c&&c.name);
