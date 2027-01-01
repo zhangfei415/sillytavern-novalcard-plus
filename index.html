@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.24.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.25.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -495,6 +495,7 @@
     <div class="log" id="wbLog"></div>
     <div class="field" style="margin-top:16px">
       <textarea id="wbOut" class="out" spellcheck="false" placeholder="提取的世界书条目（带推荐设置）会显示在这里，可直接编辑…"></textarea>
+      <div id="plotStartBtns" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px"></div>
     </div>
     <div class="btnrow">
       <button class="ghost" id="wbCopy">复制预览</button>
@@ -1788,6 +1789,24 @@ $("becomeReplaceBtn").onclick=()=>{
 };
 $("plotNodesBtn").onclick=async()=>{
   const btn=$("plotNodesBtn"), msg=$("plotNodesMsg"), box=$("plotNodes");
+  const existing=plotEntries();
+  if(existing.length){
+    box.innerHTML="";
+    existing.forEach(e=>{
+      const title=String(e.title||"").replace(/^剧情·/,"");
+      const b=document.createElement("button"); b.type="button"; b.className="ghost";
+      b.textContent=title; b.title=String(e.content||"").slice(0,120);
+      b.onclick=()=>startFromPlot(e); box.appendChild(b);
+    });
+    msg.textContent="已用 07 扫好的剧情条目当节点（"+existing.length+" 个），没发新请求、不费额度。点一个选起点。";
+    return;
+  }
+  if(!btn.dataset.armed){
+    btn.dataset.armed="1";
+    msg.textContent="还没扫剧情。建议先去 07 勾「剧情分段总结」扫一遍，节点就从那里来、不用重复扫。再点一次本按钮则快速扫一遍节点（费一次额度）。";
+    return;
+  }
+  delete btn.dataset.armed;
   const text=$("novel").value; if(!text.trim()){ msg.textContent="先导入小说。"; return; }
   btn.disabled=true; msg.textContent="正在列关键节点…"; box.innerHTML="";
   try{
@@ -2335,7 +2354,27 @@ function wbReplaceName(){ return $("wbUserReplace").checked ? $("wbUserReplaceNa
 function wbSub(s){ const rn=wbReplaceName(); return (rn&&s)? String(s).split(rn).join("{{user}}") : s; }
 function wbSubKeys(keys){ const rn=wbReplaceName(); return rn? (keys||[]).filter(k=>k!==rn) : (keys||[]); }
 
+function plotEntries(){ return (typeof wbEntries!=="undefined"&&Array.isArray(wbEntries))?wbEntries.filter(e=>e.category==="剧情"):[]; }
+function startFromPlot(e){
+  const title=String(e.title||"").replace(/^剧情·/,"");
+  $("plotStart").value=title;
+  $("fmScene").value=title+"："+String(e.content||"").slice(0,400);
+  $("plotNodesMsg").textContent="已选节点：「"+title+"」，点下面「生成这一条开场白」攒一条线。";
+  $("fmBtn").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function renderPlotStartBtns(){
+  const box=$("plotStartBtns"); if(!box) return; box.innerHTML="";
+  const list=plotEntries(); if(!list.length) return;
+  const lab=document.createElement("span"); lab.className="faint"; lab.style.fontSize="12px";
+  lab.textContent="从剧情节点开局（点一个跳到 04 生成开场白）："; box.appendChild(lab);
+  list.forEach(e=>{
+    const b=document.createElement("button"); b.type="button"; b.className="ghost";
+    b.textContent="从这里开局 · "+String(e.title||"").replace(/^剧情·/,"");
+    b.onclick=()=>startFromPlot(e); box.appendChild(b);
+  });
+}
 function buildWbPreview(entries){
+  setTimeout(renderPlotStartBtns,0);
   entries=cleanWbEntries(entries);
   const lines=[];
   lines.push("# 世界书条目预览（共 "+entries.length+" 条）");
