@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.23.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.24.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -269,6 +269,44 @@
       </div>
     </div>
     <label class="toggle"><input type="checkbox" id="antiSpoiler" checked> 防剧透（起点之后的剧情不提前说破，角色不知道未来）</label>
+    <div class="row" style="margin-top:14px">
+      <div class="field">
+        <label>给谁写开场白（填角色名，留空则用当前角色卡）</label>
+        <input type="text" id="fmChar" class="mono" placeholder="如：沈砚" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>视角 / 人称</label>
+        <select id="fmView" class="mono">
+          <option value="second" selected>第二人称（对着 {{user}} 说 / 描写）</option>
+          <option value="first">第一人称（角色「我」的口吻）</option>
+          <option value="third">第三人称（旁白式）</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>开场情境（选了上面的节点会自动填；也可自己写，留空则 AI 安排初见场景）</label>
+      <textarea id="fmScene" rows="2" placeholder="例：雨夜，{{user}} 抱着一只木匣推开旧书铺的门，第一次见到沈砚。"></textarea>
+    </div>
+    <div class="btnrow" style="margin-top:0;margin-bottom:6px">
+      <label class="toggle"><input type="checkbox" id="fmUseNovel" checked> 结合小说世界观与文风</label>
+      <label class="toggle"><input type="checkbox" id="fmNsfw"> 包含 NSFW</label>
+    </div>
+    <div class="btnrow">
+      <button class="primary" id="fmBtn" type="button">生成这一条开场白</button>
+      <span id="fmMsg" class="faint" style="font-size:12px"></span>
+    </div>
+    <div class="log" id="fmLog"></div>
+    <div class="field" style="margin-top:16px">
+      <textarea id="fmOut" class="out" spellcheck="false" placeholder="生成的开场白会显示在这里，并自动攒进下面的列表…"></textarea>
+    </div>
+    <div class="btnrow">
+      <button class="ghost" id="fmCopy">复制</button>
+      <button class="ghost" id="fmDl">下载 .txt</button>
+    </div>
+    <div class="field" style="margin-top:14px">
+      <label>开场白列表（第一条是主线，其余是备选开场白；进酒馆左右滑换线，卡不用重做）</label>
+      <div id="greetList"></div>
+    </div>
   </div>
 
   <!-- 5. 生成角色卡 -->
@@ -505,52 +543,9 @@
     </div>
   </div>
 
-  <!-- 8. 生成开场白 -->
-  <div class="card">
-    <h2><span class="idx">09</span> 生成开场白</h2>
-    <p class="hint">生成角色卡的<b>开场白（first_mes）</b>——每次开聊时角色发的第一条消息。打包导出时会自动写进角色卡。</p>
-    <div class="row">
-      <div class="field">
-        <label>给谁写开场白（填角色名，留空则用当前角色卡）</label>
-        <input type="text" id="fmChar" class="mono" placeholder="如：沈砚" autocomplete="off">
-      </div>
-      <div class="field">
-        <label>视角 / 人称</label>
-        <select id="fmView" class="mono">
-          <option value="second" selected>第二人称（对着 {{user}} 说 / 描写）</option>
-          <option value="first">第一人称（角色「我」的口吻）</option>
-          <option value="third">第三人称（旁白式）</option>
-        </select>
-      </div>
-    </div>
-    <div class="field">
-      <label>开场情境（想从什么场景开始？留空则由 AI 依据原文设定一个合适的初见场景）</label>
-      <textarea id="fmScene" rows="2" placeholder="例：雨夜，{{user}} 抱着一只木匣推开旧书铺的门，第一次见到沈砚。"></textarea>
-    </div>
-    <div class="btnrow" style="margin-top:0;margin-bottom:6px">
-      <label class="toggle"><input type="checkbox" id="fmUseNovel" checked> 结合小说世界观与文风</label>
-      <label class="toggle"><input type="checkbox" id="fmNsfw"> 包含 NSFW</label>
-    </div>
-    <div class="btnrow">
-      <button class="primary" id="fmBtn" type="button">生成开场白</button>
-      <span id="fmMsg" class="faint" style="font-size:12px"></span>
-    </div>
-    <div class="log" id="fmLog"></div>
-    <div class="field" style="margin-top:16px">
-      <textarea id="fmOut" class="out" spellcheck="false" placeholder="生成的开场白会显示在这里，可直接编辑。打包导出时会写进角色卡的 first_mes…"></textarea>
-    </div>
-    <div class="btnrow">
-      <button class="ghost" id="fmCopy">复制</button>
-      <button class="ghost" id="fmDl">下载 .txt</button>
-    </div>
-    <div class="warnbox">
-      开场白会在「打包导出」时自动写进角色卡。也可以复制后自己粘到酒馆角色的「第一条消息」里。用 {{user}} 指代使用者、{{char}} 指代角色。
-    </div>
-  </div>
-
   <!-- 9. 打包导出 -->
   <div class="card">
-    <h2><span class="idx">10</span> 打包导出</h2>
+    <h2><span class="idx">09</span> 打包导出</h2>
     <p class="hint">流程最后一步：把上面生成好的角色卡、世界书、文风打包成一张<b>酒馆可直接导入的完整角色卡</b>（世界书内嵌绑定，文风自动写入条目）。角色描述只放标了「角色描述」的人，绿灯/蓝灯角色各自一条进内嵌世界书，不再全挤在描述里。缺哪部分就只打包已有的。</p>
     <div class="field" style="margin-bottom:10px">
       <label>角色卡命名（留空用角色名；导出文件名和卡内名字都用这个）</label>
@@ -576,7 +571,7 @@
 
   <!-- 10. 自检 -->
   <div class="card">
-    <h2><span class="idx">11</span> 自检</h2>
+    <h2><span class="idx">10</span> 自检</h2>
     <p class="hint">对照原文检查已生成的角色卡 / 世界书条目有没有 OOC、经历互串、与原文冲突的错误，给出问题日志和修正后的成品。先「扫描当前内容」，勾选要查的项，再「开始自检」（只查勾选的，省 token）。不含历史记录。</p>
     <div class="btnrow" style="margin-top:0">
       <button class="ghost" id="checkScanBtn" type="button">扫描当前内容</button>
@@ -596,7 +591,7 @@
 
   <!-- 11. 历史记录 -->
   <div class="card">
-    <h2><span class="idx">12</span> 历史记录</h2>
+    <h2><span class="idx">11</span> 历史记录</h2>
     <p class="hint">每次生成的角色卡会自动存到这里（本机浏览器，最多 30 条）。点「查看」读回上方输出框。</p>
     <div class="btnrow" style="margin-top:0">
       <button class="ghost" id="histClear" type="button">清空全部</button>
@@ -607,7 +602,7 @@
 
   <!-- 12. 报错自查 -->
   <div class="card">
-    <h2><span class="idx">13</span> 报错自查</h2>
+    <h2><span class="idx">12</span> 报错自查</h2>
     <p class="hint">遇到报错先对照下面几条，多数能自己解决。</p>
     <details class="adv"><summary>Load failed / 网络错误 / 请求发不出去</summary>
       <div class="warnbox" style="margin-top:8px">请求没到服务器，通常是浏览器拦截：① 若用的是 http 接口，别在 https 页面里调（混合内容会被拦）；② 接口需支持跨域（CORS），不支持的换一个；③ 本地接口请确认它确实在运行。与模型、参数无关，别在那上面找原因。</div>
@@ -1710,12 +1705,12 @@ function plotStartVal(){ const el=$("plotStart"); return el?el.value.trim():""; 
 function followModeVal(){ if($("followStrict")&&$("followStrict").checked) return "strict"; if($("followFree")&&$("followFree").checked) return "free"; return "loose"; }
 function antiSpoilerOn(){ const el=$("antiSpoiler"); return !el||el.checked; }
 function plotInstruction(){
-  const start=plotStartVal(), mode=followModeVal(), parts=[];
-  if(start) parts.push("【剧情起点】故事从「"+start+"」这一刻开始：角色关系、已知信息、情感状态都停在这一刻，不要把之后才发生的变化提前写进来。");
+  const mode=followModeVal(), parts=[];
+  parts.push("【剧情点】以当前开场场景为剧情点：角色关系、已知信息、情感状态都停在这一刻，不要把之后才发生的变化提前写进来。");
   if(mode==="strict") parts.push("【跟随程度：严格】剧情严格按原著主线与关键事件推进，不跳过、不改动原著走向。");
   else if(mode==="free") parts.push("【跟随程度：自由】只借用原著世界观与人物设定，剧情可自由发展，不必照原著走。");
   else parts.push("【跟随程度：大致】剧情大致按原著主线推进，细节可灵活处理；{{user}} 改了走向时顺着新走向自然圆回来。");
-  if(antiSpoilerOn()&&start) parts.push("【防剧透】起点之后的原著事件尚未发生：不要提前透露、不要让角色预知未来，只能在剧情自然走到时才发生。");
+  if(antiSpoilerOn()) parts.push("【防剧透】当前剧情点之后的原著事件尚未发生：不要提前透露、不要让角色预知未来，只能在剧情自然走到时才发生。");
   return parts.join("\n");
 }
 function becomeNames(){
@@ -1806,7 +1801,7 @@ $("plotNodesBtn").onclick=async()=>{
     nodes.forEach(n=>{
       const b=document.createElement("button"); b.type="button"; b.className="ghost";
       b.textContent=n.title; b.title=n.desc||"";
-      b.onclick=()=>{ $("plotStart").value=n.title+(n.desc?("（"+n.desc+"）"):""); msg.textContent="已选起点：「"+n.title+"」。生成各块前定好就行。"; };
+      b.onclick=()=>{ $("plotStart").value=n.title+(n.desc?("（"+n.desc+"）"):""); $("fmScene").value=n.title+(n.desc?("："+n.desc):""); msg.textContent="已选节点：「"+n.title+"」，点下面「生成这一条开场白」攒一条线。"; };
       box.appendChild(b);
     });
     msg.textContent="点一个节点就填成剧情起点（悬停/长按看说明）。";
@@ -1815,7 +1810,6 @@ $("plotNodesBtn").onclick=async()=>{
 };
 function userDirectives(){
   const lines=[];
-  const _pi=plotInstruction(); if(_pi) lines.push(_pi);
   if($("userRel").checked){
     const t=$("userRelText").value.trim();
     if(t) lines.push("· 【把 {{user}} 写进 TA 的世界】{{user}} 是这个角色世界里真实存在的人。请依据以下设定，把 {{user}} 自然编入该角色的生平、经历、人物关系与情感之中，就像 {{user}} 一直活在原著里一样（可合理演绎，但与原著基调一致）：\n"+t);
@@ -2060,6 +2054,26 @@ $("reviseBtn").onclick=async()=>{
 
 updateStat();
 
+// ==================== 开场白列表（多条线） ====================
+let greetings=[];
+function renderGreetings(){
+  const box=$("greetList"); if(!box) return; box.innerHTML="";
+  if(!greetings.length){ box.innerHTML='<span class="faint" style="font-size:12px">还没有。选个节点生成一条，就攒在这里。</span>'; return; }
+  greetings.forEach((g,i)=>{
+    const wrap=document.createElement("div"); wrap.style.marginBottom="10px";
+    const head=document.createElement("div"); head.className="btnrow"; head.style.marginTop="0";
+    const t=document.createElement("b"); t.textContent=(i===0?"主线 · ":"备选 · ")+g.title; t.style.fontSize="13px";
+    head.appendChild(t);
+    if(i>0){ const up=document.createElement("button"); up.type="button"; up.className="ghost"; up.textContent="设为主线";
+      up.onclick=()=>{ const [x]=greetings.splice(i,1); greetings.unshift(x); renderGreetings(); }; head.appendChild(up); }
+    const del=document.createElement("button"); del.type="button"; del.className="ghost"; del.textContent="删掉";
+    del.onclick=()=>{ greetings.splice(i,1); renderGreetings(); }; head.appendChild(del);
+    const ta=document.createElement("textarea"); ta.className="out"; ta.value=g.text; ta.spellcheck=false;
+    ta.oninput=()=>{ g.text=ta.value; };
+    wrap.appendChild(head); wrap.appendChild(ta); box.appendChild(wrap);
+  });
+}
+renderGreetings();
 // ==================== 生成开场白（first_mes） ====================
 $("fmBtn").onclick=async()=>{
   const btn=$("fmBtn");
@@ -2119,7 +2133,9 @@ $("fmBtn").onclick=async()=>{
       return;
     }
     $("fmOut").value=replaceBecomeText(finalText);
-    $("fmMsg").textContent="完成（打包导出时会自动写进角色卡）";
+    greetings.push({title:(plotStartVal()||scene||("开场白"+(greetings.length+1))).slice(0,30), text:replaceBecomeText(finalText)});
+    renderGreetings();
+    $("fmMsg").textContent="完成，已攒进开场白列表（共 "+greetings.length+" 条）";
     logTo("fmLog","完成","g");
     saveHistory({ id:Date.now(), type:"style", time:new Date().toLocaleString(), title:"开场白 · "+charName, model:els.model.value.trim(), text:finalText });
   }catch(e){
@@ -2518,7 +2534,7 @@ async function wbPlotCore(signal){
         "- keys：触发关键词（该阶段会被提到的名称、地点、副本名等，2~5个）\n"+
         "- content：该阶段的剧情总结，**不少于 300 字**，必须包含【重要出场角色、事件的前因后果、重要道具、时间线】，**不可遗漏任何剧情和伏笔**。\n"+
         nsfwLine+"\n"+
-        (becomeName()?("【重要】{{user}} 就是原文中的「"+becomeName()+"」：剧情总结里她一律写 {{user}}，不要为她单独生成条目，不要替 {{user}} 安排言行决定，只总结原著发生了什么。\n"):"")+(plotInstruction()?plotInstruction()+"\n":"")+
+        (becomeName()?("【重要】{{user}} 就是原文中的「"+becomeName()+"」：剧情总结里她一律写 {{user}}，不要为她单独生成条目，不要替 {{user}} 安排言行决定，只总结原著发生了什么。\n"):"")+
         "只依据原文、不编造。输出 JSON 数组 [{\"title\":\"\",\"keys\":[],\"content\":\"\"}]，只输出 JSON，不要代码块、不要解释。该段无实质剧情就输出 []。\n\n文本：\n"+chunks[i];
       let raw="";
       try{
@@ -2643,7 +2659,7 @@ async function wbConstantEntry(signal, kind){
     prompt="下面是小说节选。请生成一份**人物列表**，作为始终注入的常驻设定：把人物逐个列出，每人一行到两行，标明身份、与主角关系、核心性格。\n"+excludeLine+"只依据原文、不编造。直接输出列表正文，不要解释、不要代码块。\n\n=== 小说节选 ===\n"+sample;
   }else{
     title="剧情大纲";
-    prompt="下面是小说节选。请生成一份**剧情大纲**，作为始终注入的常驻设定：按时间顺序概述主线走向与关键转折（几段即可），让 AI 始终了解故事全貌。"+(becomeName()?("【重要】{{user}} 就是原文中的「"+becomeName()+"」，大纲里她一律写 {{user}}，剧情大致跟着原著走，但不要替 {{user}} 说话做决定。"):"")+(plotInstruction()?plotInstruction():"")+"只依据原文、不编造。直接输出大纲正文，不要解释、不要代码块。\n\n=== 小说节选 ===\n"+sample;
+    prompt="下面是小说节选。请生成一份**剧情大纲**，作为始终注入的常驻设定：按时间顺序概述主线走向与关键转折（几段即可），让 AI 始终了解故事全貌。"+(becomeName()?("【重要】{{user}} 就是原文中的「"+becomeName()+"」，大纲里她一律写 {{user}}，剧情大致跟着原著走，但不要替 {{user}} 说话做决定。"):"")+"只依据原文、不编造。直接输出大纲正文，不要解释、不要代码块。\n\n=== 小说节选 ===\n"+sample;
   }
   try{
     const raw=await generate(userMsgs(prompt),{maxTokens:maxT,useStream:$("stream").checked,signal,onText:f=>{$("wbOut").value=dispThink(f);},onWait,maxCont:$("autoCont").checked?5:0,logEl:"wbLog",label:title});
@@ -2724,9 +2740,9 @@ function buildFullCard(){
     entries.push({ category:"文风", title:"文风", keys:[], content:styleText, constant:true });
   }
   const bookName = $("wbName").value.trim() || (name+"的世界书");
-  const firstMes = replaceBecomeText($("fmOut").value.trim());
+  const _greets=greetings.map(g=>replaceBecomeText((g.text||"").trim())).filter(Boolean); const firstMes = _greets[0]||replaceBecomeText($("fmOut").value.trim());
   const data={
-    name, description:cardText, personality:"", scenario:"", first_mes:firstMes, mes_example:"",
+    name, description:cardText, personality:"", scenario:"", first_mes:firstMes, alternate_greetings:_greets.slice(1), mes_example:"",
     creator_notes:"由小说角色卡提取器生成", system_prompt:"", post_history_instructions:((becomeName()?("{{user}} 就是原著中的「"+becomeName()+"」，以她的身份走原著剧情：不要替 {{user}} 说话、行动或做决定；不要把「"+becomeName()+"」当作另一个独立角色出现。"):"")+(plotInstruction()?("\n"+plotInstruction()):"")),
     alternate_greetings:[], tags:[], creator:"", character_version:"1.0", extensions:{}
   };
