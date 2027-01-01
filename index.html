@@ -9,21 +9,20 @@
 <title>角色卡提取工具</title>
 <style>
   :root{
-    --bg:#0e0f13;
-    --panel:#16181f;
-    --panel-2:#1c1f28;
-    --line:rgba(255,255,255,.08);
-    --line-strong:rgba(255,255,255,.14);
-    --text:#e7e7ec;
-    --muted:#9a9ba6;
-    --faint:#6c6d78;
-    --gold:#c8a86b;
-    --gold-dim:#9c8250;
-    --danger:#e0736a;
-    --ok:#8fbf8a;
-    --radius:14px;
+    --bg:#f4f8f0; --panel:#ffffff; --panel-2:#eef6e9;
+    --line:rgba(90,140,90,.18); --line-strong:rgba(90,140,90,.35);
+    --text:#2f3d2f; --muted:#5f7260; --faint:#8ba08c;
+    --gold:#5da85f; --gold-dim:#4c9150; --pink:#f2a7bb; --pink-dim:#e58aa5;
+    --danger:#d96a5f; --ok:#4c9150; --radius:14px;
     --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  html[data-theme="dark"]{
+    --bg:#16211a; --panel:#1e2d23; --panel-2:#26382c;
+    --line:rgba(180,220,180,.14); --line-strong:rgba(180,220,180,.28);
+    --text:#e6f2e4; --muted:#a9c2ab; --faint:#7d967f;
+    --gold:#8fd694; --gold-dim:#6db877; --pink:#e58aa5; --pink-dim:#c96f8c;
+    --danger:#e58a7d; --ok:#8fd694;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6}
@@ -55,7 +54,7 @@
     border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);padding:10px 16px;transition:all .15s}
   button:hover{border-color:var(--gold-dim)}
   button:disabled{opacity:.45;cursor:not-allowed}
-  button.primary{background:linear-gradient(180deg,#d4b578,var(--gold));border-color:var(--gold);color:#211a0d;font-weight:600}
+  button.primary{background:linear-gradient(180deg,var(--pink),var(--pink-dim));border-color:var(--pink-dim);color:#4a2432;font-weight:600}
   button.primary:hover{filter:brightness(1.05)}
   button.ghost{background:transparent}
   button.mini{padding:3px 10px;font-size:11px;font-weight:500;border-radius:6px;vertical-align:1px}
@@ -65,14 +64,14 @@
   .toggle input{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:42px;height:24px;margin:1px 0 0;background:var(--panel-2);border:1px solid var(--line-strong);border-radius:99px;position:relative;cursor:pointer;transition:.15s}
   .toggle input:checked{background:var(--gold-dim);border-color:var(--gold-dim)}
   .toggle input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--text);transition:.15s}
-  .toggle input:checked::after{left:20px;background:#211a0d}
+  .toggle input:checked::after{left:20px;background:#fff}
 
   .meta{display:flex;gap:16px;color:var(--faint);font-size:12px;margin-top:8px;flex-wrap:wrap}
 
   .charlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:4px}
   .chip{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;transition:.15s}
   .chip:hover{border-color:var(--gold-dim)}
-  .chip.sel{border-color:var(--gold);background:rgba(200,168,107,.08)}
+  .chip.sel{border-color:var(--pink-dim);background:rgba(242,167,187,.16)}
   .chip .n{font-size:14px;font-weight:600}
   .chip .r{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
   .chip .c{font-size:11px;color:var(--faint);font-family:var(--mono);margin-top:6px}
@@ -80,13 +79,13 @@
   .chip .opts label{margin:0;font-size:11px}
   .chip .opts select{padding:6px 8px;font-size:12px;border-radius:7px}
 
-  .log{font-family:var(--mono);font-size:12px;color:var(--muted);background:#0a0b0e;border:1px solid var(--line);border-radius:9px;
+  .log{font-family:var(--mono);font-size:12px;color:var(--muted);background:var(--panel-2);border:1px solid var(--line);border-radius:9px;
     padding:10px 12px;margin-top:12px;max-height:130px;overflow:auto;white-space:pre-wrap;display:none}
   .log.show{display:block}
   .log .e{color:var(--danger)}
   .log .g{color:var(--ok)}
 
-  .out{width:100%;min-height:420px;background:#0a0b0e;border:1px solid var(--line);border-radius:10px;color:#e7e7ec;
+  .out{width:100%;min-height:420px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;color:var(--text);
     font-family:var(--mono);font-size:13px;line-height:1.55;padding:16px;white-space:pre;overflow:auto;tab-size:2}
 
   .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.25);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px}
@@ -98,12 +97,63 @@
   details.adv[open] summary::before{content:"▾ "}
   .warnbox{font-size:12px;color:var(--faint);border-left:2px solid var(--gold-dim);padding:2px 0 2px 12px;margin-top:12px;line-height:1.5}
   @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+
+  /* --- 一页一步 + 抽屉 + 书架 --- */
+  .wrap{padding-top:76px;padding-bottom:110px}
+  #topbar{position:fixed;top:0;left:0;right:0;z-index:50;background:var(--panel);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:10px;padding:10px 14px}
+  #topbar .ttl{font-weight:600;font-size:15px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #progressWrap{position:fixed;top:53px;left:0;right:0;height:3px;background:var(--panel-2);z-index:50}
+  #progressBar{height:100%;background:linear-gradient(90deg,var(--gold),var(--pink));width:0;transition:width .25s}
+  #drawer{position:fixed;top:0;left:0;bottom:0;width:min(300px,84vw);z-index:70;background:var(--panel);
+    border-right:1px solid var(--line);transform:translateX(-105%);transition:transform .25s;overflow:auto;padding:16px}
+  #drawer.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.25)}
+  #drawerMask{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:none}
+  #drawerMask.open{display:block}
+  .drawer-item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:8px}
+  .drawer-item.cur{border-color:var(--pink-dim);background:rgba(242,167,187,.16)}
+  .drawer-item .st{margin-left:auto;font-size:11px;color:var(--faint)}
+  #pageNav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);
+    display:flex;gap:10px;padding:10px 14px}
+  #pageNav button{flex:1}
+  #shelf{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:24px 18px 60px;display:none}
+  #shelf.open{display:block}
+  .shelf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;max-width:900px;margin:18px auto 0}
+  .book{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;cursor:pointer;position:relative}
+  .book:hover{border-color:var(--pink-dim)}
+  .book .bn{font-weight:600;font-size:15px;margin-bottom:6px;word-break:break-all}
+  .book .bp{font-size:12px;color:var(--muted);line-height:1.5}
+  .book .del{position:absolute;top:8px;right:8px;padding:2px 8px;font-size:11px}
+  .card.page-hidden{display:none}
+  .wrap header{display:none}
 </style>
 </head>
 <body>
+<div id="topbar">
+  <button class="ghost" id="drawerBtn" type="button">☰ 步骤</button>
+  <div class="ttl" id="topTitle">角色卡提取工具</div>
+  <button class="ghost" id="shelfBtn" type="button">书架</button>
+  <button class="ghost" id="themeBtn" type="button">夜间</button>
+</div>
+<div id="progressWrap"><div id="progressBar"></div></div>
+<div id="drawerMask"></div>
+<div id="drawer"><h3 style="margin:4px 0 14px">步骤</h3><div id="drawerList"></div></div>
+<div id="shelf">
+  <div style="max-width:900px;margin:0 auto">
+    <h1 style="font-size:22px;margin:0 0 6px">我的书架</h1>
+    <div class="sub" style="color:var(--muted);font-size:13px">每本书一个项目，点开接着弄；进度自动保存。</div>
+    <div class="btnrow"><button class="primary" id="newBookBtn" type="button">＋ 新建角色卡</button>
+    <button class="ghost" id="themeBtn2" type="button">日夜切换</button></div>
+  </div>
+  <div class="shelf-grid" id="shelfGrid"></div>
+</div>
+<div id="pageNav">
+  <button class="ghost" id="prevPage" type="button">← 上一步</button>
+  <button class="primary" id="nextPage" type="button">下一步 →</button>
+</div>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.27.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.28.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -3388,7 +3438,7 @@ async function idbGet(k){ const db=await idbOpen(); return new Promise((res,rej)
 async function idbDel(k){ const db=await idbOpen(); return new Promise((res,rej)=>{
   const tx=db.transaction("kv","readwrite"); tx.objectStore("kv").delete(k);
   tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }
-let asTimer=null, asHash="";
+let asTimer=null, asHash=""; let currentProjId=localStorage.getItem("cc_current_proj")||"";
 function asSnapshot(){
   const fields={}, checks={};
   AS_FIELDS.forEach(id=>{ const el=$(id); if(el) fields[id]=el.value; });
@@ -3402,6 +3452,14 @@ async function asSave(){
     const h=JSON.stringify(snap).length+":"+snap.fields.novel.length+":"+snap.wbEntries.length+":"+snap.greetings.length;
     if(h===asHash) return; asHash=h;
     await idbSet("state",snap);
+    if(currentProjId){
+      await idbSet("proj:"+currentProjId,snap);
+      const list=(await idbGet("projects"))||[];
+      const meta=projMeta(currentProjId,snap);
+      const i=list.findIndex(x=>x.id===currentProjId);
+      if(i>=0) list[i]=meta; else list.unshift(meta);
+      await idbSet("projects",list);
+    }
     const el=$("autoSaveMsg"); if(el) el.textContent="已自动保存 "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
   }catch(e){ const el=$("autoSaveMsg"); if(el) el.textContent="自动保存失败（浏览器存储受限）"; }
 }
@@ -3413,25 +3471,135 @@ setInterval(asSave,8000);
 window.addEventListener("beforeunload",()=>{ asSave(); });
 $("clearAutoSave").onclick=async()=>{
   if(!confirm("清空自动存档？当前页面内容也会清掉，换新书时用。")) return;
-  await idbDel("state"); location.reload();
+  await idbDel("state"); if(currentProjId) await idbDel("proj:"+currentProjId); location.reload();
 };
-(async function asRestore(){
-  try{
-    const snap=await idbGet("state");
-    if(!snap||!snap.fields) return;
-    AS_FIELDS.forEach(id=>{ const el=$(id); if(el&&snap.fields[id]!=null) el.value=snap.fields[id]; });
-    AS_CHECKS.forEach(id=>{ const el=$(id); if(el&&snap.checks&&id in snap.checks) el.checked=!!snap.checks[id]; });
-    characters=snap.characters||[]; selectedNames=snap.selectedNames||[];
-    extractedCards=snap.extractedCards||{}; genDone=snap.genDone||{};
-    wbEntries=snap.wbEntries||[]; greetings=snap.greetings||[];
-    updateStat(); renderChars(); updateGenBtn(); renderGreetings();
-    if(wbEntries.length) $("wbOut").value=buildWbPreview(wbEntries);
-    if($("userBecome").checked) applyUserBecome();
-    const el=$("autoSaveMsg");
-    if(el&&(snap.fields.novel||characters.length)) el.textContent="已恢复上次进度（"+new Date(snap.time).toLocaleString([],{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" 自动保存）";
-    asHash="";
-  }catch(e){}
+function applySnapshot(snap){
+  if(!snap||!snap.fields) return;
+  AS_FIELDS.forEach(id=>{ const el=$(id); if(el) el.value=snap.fields[id]||""; });
+  AS_CHECKS.forEach(id=>{ const el=$(id); if(el&&snap.checks&&id in snap.checks) el.checked=!!snap.checks[id]; });
+  characters=snap.characters||[]; selectedNames=snap.selectedNames||[];
+  extractedCards=snap.extractedCards||{}; genDone=snap.genDone||{};
+  wbEntries=snap.wbEntries||[]; greetings=snap.greetings||[];
+  updateStat(); renderChars(); updateGenBtn(); renderGreetings();
+  $("wbOut").value=wbEntries.length?buildWbPreview(wbEntries):(snap.fields.wbOut||"");
+  if($("userBecome").checked) applyUserBecome();
+  asHash="";
+}
+function projMeta(id,snap){
+  const name=(snap.fields.cardNameInput||"").trim()||(snap.selectedNames&&snap.selectedNames[0])||"未命名角色卡";
+  const prog=[];
+  if(snap.fields.novel) prog.push(snap.fields.novel.length.toLocaleString()+"字");
+  if(snap.characters&&snap.characters.length) prog.push("角色"+snap.characters.length);
+  if(snap.wbEntries&&snap.wbEntries.length) prog.push("世界书"+snap.wbEntries.length+"条");
+  if(snap.greetings&&snap.greetings.length) prog.push("开场白"+snap.greetings.length+"条");
+  return {id,name,prog:prog.join(" · ")||"刚新建",time:snap.time||Date.now()};
+}
+async function renderShelf(){
+  const grid=$("shelfGrid"); grid.innerHTML="";
+  let list=(await idbGet("projects"))||[];
+  if(!list.length){
+    const old=await idbGet("state");
+    if(old&&old.fields&&(old.fields.novel||(old.characters||[]).length)){
+      currentProjId="p"+Date.now(); localStorage.setItem("cc_current_proj",currentProjId);
+      await idbSet("proj:"+currentProjId,old);
+      list=[projMeta(currentProjId,old)]; await idbSet("projects",list);
+    }
+  }
+  if(!list.length){ grid.innerHTML='<div class="faint">书架还空着，点「新建角色卡」开始第一本。</div>'; return; }
+  list.sort((a,b)=>b.time-a.time).forEach(m=>{
+    const d=document.createElement("div"); d.className="book";
+    d.innerHTML='<div class="bn"></div><div class="bp"></div><div class="bp"></div>';
+    d.children[0].textContent=m.name;
+    d.children[1].textContent=m.prog;
+    d.children[2].textContent="上次编辑 "+new Date(m.time).toLocaleString([],{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+    const del=document.createElement("button"); del.type="button"; del.className="ghost del"; del.textContent="删";
+    del.onclick=async(ev)=>{ ev.stopPropagation();
+      if(!confirm("删除「"+m.name+"」？这本书的进度会一起删掉。")) return;
+      await idbDel("proj:"+m.id);
+      const l=((await idbGet("projects"))||[]).filter(x=>x.id!==m.id);
+      await idbSet("projects",l);
+      if(currentProjId===m.id){ currentProjId=""; localStorage.removeItem("cc_current_proj"); }
+      renderShelf();
+    };
+    d.appendChild(del);
+    d.onclick=async()=>{
+      currentProjId=m.id; localStorage.setItem("cc_current_proj",m.id);
+      const snap=await idbGet("proj:"+m.id);
+      if(snap) applySnapshot(snap);
+      $("shelf").classList.remove("open");
+      showPage(parseInt(localStorage.getItem("cc_page")||"0")||0);
+    };
+    grid.appendChild(d);
+  });
+}
+$("newBookBtn").onclick=async()=>{
+  currentProjId="p"+Date.now(); localStorage.setItem("cc_current_proj",currentProjId);
+  applySnapshot({fields:{},checks:{},characters:[],selectedNames:[],extractedCards:{},genDone:{},wbEntries:[],greetings:[]});
+  $("userBecome").checked=false; $("followLoose").checked=true; $("antiSpoiler").checked=true; applyUserBecome();
+  await asSave(); await renderShelf();
+  $("shelf").classList.remove("open"); showPage(0);
+};
+$("shelfBtn").onclick=async()=>{ await asSave(); await renderShelf(); $("shelf").classList.add("open"); };
+(async function bootShelf(){
+  await renderShelf();
+  $("shelf").classList.add("open");
 })();
+
+// ==================== 一页一步 + 抽屉 + 日夜 ====================
+const pageCards=[...document.querySelectorAll(".wrap > .card")];
+const pageTitles=pageCards.map(c=>{ const h=c.querySelector("h2"); return h?h.textContent.trim():"步骤"; });
+let curPage=0;
+function pageDone(i){
+  const t=pageTitles[i]||"";
+  if(t.includes("接口")) return els.baseUrl.value.trim()&&els.model.value.trim()?"已填":"";
+  if(t.includes("导入")) return $("novel").value.trim()?$("novel").value.length.toLocaleString()+"字":"";
+  if(t.includes("选择角色")) return selectedNames.length?"已选"+selectedNames.length+"人":"";
+  if(t.includes("成为")) return becomeName()?("成为"+becomeName()):"可跳过";
+  if(t.includes("生成角色卡")) return $("output").value.trim()?"已生成":"";
+  if(t.includes("世界书")) return wbEntries.length?wbEntries.length+"条":"";
+  if(t.includes("剧情玩法")) return greetings.length?"开场白"+greetings.length+"条":"";
+  if(t.includes("文风")) return $("styleOut").value.trim()?"已生成":"可跳过";
+  return "";
+}
+function renderDrawer(){
+  const box=$("drawerList"); box.innerHTML="";
+  pageTitles.forEach((t,i)=>{
+    const b=document.createElement("button"); b.type="button";
+    b.className="drawer-item"+(i===curPage?" cur":"");
+    const st=pageDone(i);
+    b.innerHTML="<span></span><span class='st'></span>";
+    b.children[0].textContent=t; b.children[1].textContent=st?(st==="可跳过"?st:"✓ "+st):"";
+    b.onclick=()=>{ showPage(i); closeDrawer(); };
+    box.appendChild(b);
+  });
+}
+function showPage(i){
+  curPage=Math.max(0,Math.min(pageCards.length-1,i));
+  pageCards.forEach((c,k)=>c.classList.toggle("page-hidden",k!==curPage));
+  $("topTitle").textContent=pageTitles[curPage]||"角色卡提取工具";
+  $("progressBar").style.width=((curPage+1)/pageCards.length*100)+"%";
+  $("prevPage").disabled=curPage===0;
+  $("nextPage").textContent=curPage===pageCards.length-1?"最后一步":"下一步 →";
+  $("nextPage").disabled=curPage===pageCards.length-1;
+  localStorage.setItem("cc_page",String(curPage));
+  window.scrollTo({top:0});
+  renderDrawer();
+}
+function closeDrawer(){ $("drawer").classList.remove("open"); $("drawerMask").classList.remove("open"); }
+$("drawerBtn").onclick=()=>{ renderDrawer(); $("drawer").classList.add("open"); $("drawerMask").classList.add("open"); };
+$("drawerMask").onclick=closeDrawer;
+$("prevPage").onclick=()=>showPage(curPage-1);
+$("nextPage").onclick=()=>showPage(curPage+1);
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  $("themeBtn").textContent=t==="dark"?"日间":"夜间";
+  localStorage.setItem("cc_theme",t);
+}
+function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"); }
+$("themeBtn").onclick=toggleTheme;
+$("themeBtn2").onclick=toggleTheme;
+applyTheme(localStorage.getItem("cc_theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
+showPage(parseInt(localStorage.getItem("cc_page")||"0")||0);
 </script>
 </body>
 </html>
