@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.15.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.16.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -209,7 +209,11 @@
         <input type="text" id="userBecomeName" class="mono" list="becomeList" placeholder="成为谁？扫描后会自动填女主，也可改成任何角色" autocomplete="off" style="width:100%">
         <datalist id="becomeList"></datalist>
         <p class="hint" style="margin-top:6px">一键设定好：这个人不再单独提取、不会出现在世界书人物条目里；其他角色与她的关系、剧情条目里的她，全部改成 <b>{{user}}</b>。剧情大致跟着原著走，但不替你说话做决定。</p>
-        <span id="userBecomeMsg" class="faint" style="font-size:12px"></span>
+        <input type="text" id="userBecomeAliases" class="mono" placeholder="她还有别的称呼吗？逗号分隔，如：小满, 满满（会一并换成 {{user}}）" autocomplete="off" style="width:100%;margin-top:8px">
+        <div class="btnrow" style="margin-top:8px">
+          <button class="ghost" id="becomeReplaceBtn" type="button">把已生成内容里的她换成 {{user}}</button>
+          <span id="userBecomeMsg" class="faint" style="font-size:12px"></span>
+        </div>
       </div>
     </div>
     <div class="btnrow">
@@ -1546,6 +1550,8 @@ function becomeNames(){
   charNames(rn).forEach(n=>names.add(n));
   const c=characters.find(x=>x.name===rn);
   if(c&&(c.aliases||[]).length) c.aliases.forEach(n=>names.add(n));
+  const extraEl=$("userBecomeAliases");
+  if(extraEl) extraEl.value.split(/[,，、\s]+/).map(x=>x.trim()).filter(Boolean).forEach(n=>names.add(n));
   return [...names].filter(Boolean);
 }
 function wbReplaceNameSafe(){ const el=$("wbUserReplace"); return (el&&el.checked&&$("wbUserReplaceName")) ? $("wbUserReplaceName").value.trim() : ""; }
@@ -1589,6 +1595,27 @@ function applyUserBecome(){
 }
 $("userBecome").addEventListener("change",applyUserBecome);
 $("userBecomeName").addEventListener("change",applyUserBecome);
+$("userBecomeAliases").addEventListener("change",applyUserBecome);
+function replaceBecomeText(t){
+  if(!t) return t;
+  let out=String(t);
+  // 长称呼先换，避免短称呼把长称呼切碎
+  becomeNames().sort((a,b)=>b.length-a.length).forEach(n=>{ out=out.split(n).join("{{user}}"); });
+  return out;
+}
+$("becomeReplaceBtn").onclick=()=>{
+  if(!becomeName()){ $("userBecomeMsg").textContent="先勾选并填好要成为的角色名。"; return; }
+  let touched=0;
+  ["output","wbOut","fmOut","pnOut","styleOut"].forEach(id=>{
+    const el=$(id); if(!el||!el.value) return;
+    const before=el.value; el.value=replaceBecomeText(before);
+    if(el.value!==before) touched++;
+  });
+  Object.keys(genDone).forEach(n=>{ genDone[n]=replaceBecomeText(genDone[n]); });
+  Object.keys(extractedCards).forEach(n=>{ extractedCards[n]=replaceBecomeText(extractedCards[n]); });
+  if(typeof wbEntries!=="undefined" && Array.isArray(wbEntries)) wbEntries=cleanWbEntries(wbEntries);
+  $("userBecomeMsg").textContent=touched?("已替换 "+touched+" 处已生成内容里的「"+becomeName()+"」为 {{user}}。"):"已生成内容里没找到她的名字（可能已经换好了）。";
+};
 function userDirectives(){
   const lines=[];
   if($("userRel").checked){
@@ -1687,7 +1714,7 @@ $("genBtn").onclick=async()=>{
       try{
         raw=await generate(messages,{maxTokens:maxT,useStream,signal,onText:render,onWait,maxCont,logEl:"genLog",label:nm});
       }catch(err){ if(isAbort(err,signal)){ logTo("genLog","已停止","e"); break; } throw err; }
-      genDone[nm]=finalizeCard(stripFence(stripThink(raw)).trim(), nm);
+      genDone[nm]=replaceBecomeText(finalizeCard(stripFence(stripThink(raw)).trim(), nm));
       extractedCards[nm]=genDone[nm];
       rebuild();
       if(wasTruncated()) logTo("genLog",nm+"：续写已达上限仍未写完，请把「抽卡 max_tokens」调大后重试","e");
@@ -1892,7 +1919,7 @@ $("fmBtn").onclick=async()=>{
       $("fmMsg").textContent="没输出正文——可调大 max_tokens 或换模型";
       return;
     }
-    $("fmOut").value=finalText;
+    $("fmOut").value=replaceBecomeText(finalText);
     $("fmMsg").textContent="完成（打包导出时会自动写进角色卡）";
     logTo("fmLog","完成","g");
     saveHistory({ id:Date.now(), type:"style", time:new Date().toLocaleString(), title:"开场白 · "+charName, model:els.model.value.trim(), text:finalText });
@@ -1962,7 +1989,7 @@ $("pnBtn").onclick=async()=>{
       $("pnMsg").textContent="没输出正文——可调大 max_tokens 或换模型";
       return;
     }
-    $("pnOut").value=finalText;
+    $("pnOut").value=replaceBecomeText(finalText);
     $("pnMsg").textContent="完成";
     logTo("pnLog","完成","g");
     saveHistory({ id:Date.now(), type:"style", time:new Date().toLocaleString(), title:"user 人设", model:els.model.value.trim(), text:finalText });
@@ -2470,7 +2497,7 @@ function buildFullCard(){
   syncExtractedToWorldbook();
   const rawText=$("output").value.trim();
   if(!rawText && !wbEntries.some(e=>e.category==="重要角色")) return null;
-  const cardText=descriptionTextFromOutput();   // 只放标了「角色描述」的人
+  const cardText=replaceBecomeText(descriptionTextFromOutput());   // 只放标了「角色描述」的人
   const name = (selectedNames.find(n=>destOf(n)==="desc") || selectedNames[0]) || parseCardName(rawText) || "角色";
   // 汇总世界书条目：世界书 + 文风（若有）
   const entries = wbEntries.slice();
@@ -2479,7 +2506,7 @@ function buildFullCard(){
     entries.push({ category:"文风", title:"文风", keys:[], content:styleText, constant:true });
   }
   const bookName = $("wbName").value.trim() || (name+"的世界书");
-  const firstMes = $("fmOut").value.trim();
+  const firstMes = replaceBecomeText($("fmOut").value.trim());
   const data={
     name, description:cardText, personality:"", scenario:"", first_mes:firstMes, mes_example:"",
     creator_notes:"由小说角色卡提取器生成", system_prompt:"", post_history_instructions:(becomeName()?("{{user}} 就是原著中的「"+becomeName()+"」，以她的身份走原著剧情：剧情大致按原著主线推进，但不要替 {{user}} 说话、行动或做决定；{{user}} 改了走向时顺着新走向自然圆回来。不要把「"+becomeName()+"」当作另一个独立角色出现。"):""),
