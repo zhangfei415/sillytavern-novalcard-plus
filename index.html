@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.10.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.11.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -195,7 +195,7 @@
   <!-- 3. 角色 -->
   <div class="card">
     <h2><span class="idx">03</span> 选择角色</h2>
-    <p class="hint">点「扫描重要角色」只列<b>戏份较重的重要角色</b>（主角、核心配角、重要反派等），NPC / 龙套不在这里列，后面 06「配角群像」再处理，且会自动避开这里已选、已提取的人，不重复。戏份不多但很关键的人，用下面手动添加补进来。选中角色后，每个人都能单独选<b>去向</b>（角色描述 / 世界书绿灯 / 世界书蓝灯）和<b>人设模板</b>；不单独选模板就跟随 04 的模板（默认即默认模板）。同一角色因昵称没合并时，选中它们点「合并所选」。</p>
+    <p class="hint">默认<b>快速扫描</b>：从全书均匀抽几段、一次请求只列<b>主要几个角色</b>（最多 8 个），快很多；取消勾选则逐段细扫、更全但慢。点「扫描重要角色」只列<b>戏份较重的重要角色</b>（主角、核心配角、重要反派等），NPC / 龙套不在这里列，后面 06「配角群像」再处理，且会自动避开这里已选、已提取的人，不重复。戏份不多但很关键的人，用下面手动添加补进来。选中角色后，每个人都能单独选<b>去向</b>（角色描述 / 世界书绿灯 / 世界书蓝灯）和<b>人设模板</b>；不单独选模板就跟随 04 的模板（默认即默认模板）。同一角色因昵称没合并时，选中它们点「合并所选」。</p>
     <div class="field" style="margin-bottom:12px">
       <label>手动添加角色（防漏：戏份少但重要的人填这里；用原文里的准确称呼，多个用逗号 / 空格分隔）</label>
       <div class="btnrow" style="margin-top:0">
@@ -207,6 +207,7 @@
       <button class="primary" id="scanBtn">扫描重要角色</button>
       <button class="ghost" id="mergeBtn" type="button">合并所选</button>
       <button class="ghost" id="clearCharsBtn" type="button">清空列表</button>
+      <label class="toggle" style="margin-left:4px"><input type="checkbox" id="scanFast" checked> 快速扫描（只扫主要几个角色，快）</label>
       <label class="toggle" style="margin-left:4px"><input type="checkbox" id="scanStage"> 按人物阶段拆分</label>
       <span id="scanMsg" class="faint" style="font-size:12px"></span>
     </div>
@@ -984,6 +985,56 @@ $("scanBtn").onclick=async()=>{
 
   setRunning(btn,true);
   const signal=runSignal();
+  // 快速扫描：全书均匀抽样、一次请求，只列主要几个角色
+  if($("scanFast") && $("scanFast").checked){
+    clearLog("scanLog"); characters=[]; selectedNames=[]; extractedCards={}; scanState=null; renderChars(); updateGenBtn();
+    const BUDGET=72000, PARTS=9;
+    let sample=text;
+    if(text.length>BUDGET){
+      const each=Math.floor(BUDGET/PARTS), pieces=[];
+      for(let k=0;k<PARTS;k++){
+        const start=Math.floor((text.length-each)*k/(PARTS-1));
+        pieces.push("【抽样 "+(k+1)+"/"+PARTS+"】\n"+text.slice(start,start+each));
+      }
+      sample=pieces.join("\n\n……\n\n");
+    }
+    const stageLineFast = $("scanStage").checked
+      ? "若某个主要角色在文中有明显不同的人生阶段，请分别列出并在名字后加括号标注阶段。\n" : "";
+    const promptFast =
+      "下面是从一本小说全书均匀抽取的若干片段（短篇则为全文）。只列出**最主要的几个角色**：主角、核心配角、主要反派，最多 8 个，宁缺毋滥。\n"+
+      "**不要**列普通配角、NPC、龙套、路人、只被提名的人。只在单个片段出现、看不出贯穿主线的人不要列。\n"+
+      stageLineFast+
+      "输出 JSON 数组，每个元素形如 {\"name\":\"角色名\",\"role\":\"一句话身份/作用\",\"importance\":5}。importance 只能是 5（主角/核心）或 4（主要角色）。\n"+
+      "直接输出 JSON 数组本身，不要代码块，不要解释。\n\n文本：\n"+sample;
+    try{
+      $("scanMsg").innerHTML='<span class="spinner"></span>快速扫描主要角色…';
+      logTo("scanLog","快速扫描：全书抽样约 "+sample.length+" 字，一次请求，只列主要几个角色…");
+      const rawFast=await retry(
+        ()=>chat(userMsgs(promptFast),{maxTokens:4000,signal}),
+        {onWait:(n,code,w)=>logTo("scanLog","HTTP "+code+"，"+(w/1000)+"s 后重试("+n+")","e")}
+      );
+      const arrFast=extractJsonArray(rawFast);
+      if(!Array.isArray(arrFast)) throw new Error("模型返回解析失败，可重试或取消快速扫描细扫");
+      const seenFast=new Set();
+      characters=arrFast.map(c=>{
+        const name=(typeof c==="string")?c:(c&&c.name);
+        const key=name?String(name).trim():"";
+        if(!key||seenFast.has(key)) return null;
+        seenFast.add(key);
+        const imp=Math.max(4,Math.min(5,parseInt(c&&c.importance)||4));
+        return {name:key,role:(c&&c.role)?String(c.role).trim():"",count:0,aliases:[],importance:imp,fast:true};
+      }).filter(Boolean).sort((a,b)=>(b.importance-a.importance)).slice(0,8);
+      renderChars();
+      $("scanMsg").textContent="完成，共 "+characters.length+" 个主要角色（漏了的人可用上面手动添加补）";
+      logTo("scanLog","快速扫描完成 → "+characters.length+" 个主要角色","g");
+      if(characters.length) saveNovelSession(true);
+    }catch(e){
+      if(isAbort(e,signal)){ logTo("scanLog","已停止","e"); $("scanMsg").textContent="已停止"; }
+      else { logTo("scanLog","错误："+e.message,"e"); $("scanMsg").textContent=""; }
+    }finally{ setRunning(btn,false); }
+    return;
+  }
+
   const size=Math.max(10000,parseInt(els.chunkSize.value)||40000);
 
   // 断点续扫：小说没变、且上次没扫完 → 从上次的位置接着扫
@@ -1081,7 +1132,7 @@ function renderChars(){
     d.querySelector(".n").textContent=c.name;
     d.querySelector(".r").textContent=c.role||"";
     const alias=(c.aliases&&c.aliases.length)? " · 别名: "+c.aliases.join("、") : "";
-    const src = c.count>0 ? ("出现于 "+c.count+" 段") : (c.fromUnmerge ? "拆分自合并（仍可正常生成）" : "手动添加");
+    const src = c.fast ? "快速扫描" : (c.count>0 ? ("出现于 "+c.count+" 段") : (c.fromUnmerge ? "拆分自合并（仍可正常生成）" : "手动添加"));
     const imp = c.importance ? (" · 重要程度 "+c.importance+"/5") : "";
     d.querySelector(".c").textContent=src+imp+alias+(on?" · 已选":"");
     if(on){
