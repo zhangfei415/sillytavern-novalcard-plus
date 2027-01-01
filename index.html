@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.17.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.18.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -224,6 +224,10 @@
       <label class="toggle" style="margin-left:4px"><input type="radio" name="scanMode" id="scanDetail"> 详细扫描（慢，逐段扫全重要角色）</label>
       <label class="toggle" style="margin-left:4px"><input type="checkbox" id="scanStage"> 按人物阶段拆分</label>
       <span id="scanMsg" class="faint" style="font-size:12px"></span>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label>指定分段（可选：只扫选中的段，如 3,5-7；留空扫全部。某段失败会自动填到这里，再点扫描只补那几段）</label>
+      <input type="text" id="scanSegSpec" class="mono" placeholder="如：3,5-7（留空=全部）" autocomplete="off" style="width:100%">
     </div>
     <div class="log" id="scanLog"></div>
     <div id="charSearchWrap" style="margin-top:14px;display:none">
@@ -410,6 +414,10 @@
         <label class="toggle"><input type="checkbox" id="wbTaskCharList"> 人物列表（蓝灯）</label>
         <label class="toggle"><input type="checkbox" id="wbTaskPlotList"> 剧情大纲（蓝灯）</label>
       </div>
+    </div>
+    <div class="field" style="margin-bottom:6px">
+      <label>指定分段（可选：提取/剧情只跑选中的段，如 3,5-7；留空跑全部。某段失败会自动填到这里）</label>
+      <input type="text" id="wbSegSpec" class="mono" placeholder="如：3,5-7（留空=全部）" autocomplete="off" style="width:100%">
     </div>
     <div class="btnrow">
       <button class="primary" id="wbRunBtn" type="button">生成所选世界书</button>
@@ -968,6 +976,16 @@ let characters=[]; let selectedNames=[];
 let extractedCards={};   // 已提取的重要角色正文 {名字: 正文}，供描述/世界书分流与后面去重
 let scanState=null;   // 断点续扫：{len, chunks, cap, next, map}
 let genDone={}, genSelKey="";   // 批量角色卡断点续跑：已完成的角色缓存
+function parseSegSpec(spec,cap){
+  const t=String(spec||"").trim(); if(!t) return null;
+  const out=new Set();
+  t.split(/[,，、\s]+/).filter(Boolean).forEach(part=>{
+    const m=part.match(/^(\d+)\s*[-~至]\s*(\d+)$/);
+    if(m){ let a=+m[1],b=+m[2]; if(a>b)[a,b]=[b,a]; for(let i=a;i<=b;i++) if(i>=1&&i<=cap) out.add(i-1); }
+    else if(/^\d+$/.test(part)){ const i=+part; if(i>=1&&i<=cap) out.add(i-1); }
+  });
+  return [...out].sort((a,b)=>a-b);
+}
 function stripFence(s){ return s.replace(/^\s*```(?:json)?/i,"").replace(/```\s*$/,"").trim(); }
 // 剥掉思考型模型的 <think>…</think> 块（想完了才剥得掉；截断没闭合的救不了）
 function stripThink(s){
@@ -1025,8 +1043,12 @@ $("scanBtn").onclick=async()=>{
       $("scanMsg").innerHTML='<span class="spinner"></span>大致扫描主要角色…';
       const cover = text.length<=CHUNK*MAXPARTS ? "全书逐段扫" : "全书均匀取段扫";
       logTo("scanLog","大致扫描："+cover+"，共 "+parts+" 段（每段约 "+Math.round(slices[0].length/1000)+" 千字），只列主要几个角色…");
+      const specFast=parseSegSpec($("scanSegSpec").value,parts);
+      const idxFast=specFast&&specFast.length?specFast:slices.map((_,i)=>i);
+      if(specFast) logTo("scanLog","只扫选中分段：第 "+idxFast.map(i=>i+1).join("、")+" 段（结果与现有名单合并）");
       const mapFast=new Map();
-      let doneFast=0, failFast=0, nextFast=0;
+      if(specFast) characters.forEach(c=>mapFast.set(c.name,{...c}));
+      let doneFast=0, failFast=0, nextFast=0; const failedFast=[];
       const scanSlice=async(k)=>{
         let arr=null,lastErr=null;
         for(const sample of [slices[k], slices[k].slice(0,10000)]){
@@ -1045,7 +1067,7 @@ $("scanBtn").onclick=async()=>{
         }
         doneFast++;
         if(!Array.isArray(arr)){
-          failFast++;
+          failFast++; failedFast.push(k+1);
           logTo("scanLog","第"+(k+1)+"/"+parts+"段失败（"+(lastErr?lastErr.message:"未知")+"），跳过","e");
           return;
         }
@@ -1061,8 +1083,8 @@ $("scanBtn").onclick=async()=>{
         $("scanMsg").innerHTML='<span class="spinner"></span>大致扫描 '+doneFast+"/"+parts;
         logTo("scanLog","第"+(k+1)+"/"+parts+"段完成 → 累计 "+mapFast.size+" 个主要角色候选","g");
       };
-      const workers=Array.from({length:Math.min(3,parts)},async()=>{
-        while(nextFast<parts && !signal.aborted){ const k=nextFast++; await scanSlice(k); }
+      const workers=Array.from({length:Math.min(3,idxFast.length)},async()=>{
+        while(nextFast<idxFast.length && !signal.aborted){ const k=idxFast[nextFast++]; await scanSlice(k); }
       });
       await Promise.all(workers);
       if(signal.aborted) throw new Error("__aborted__");
@@ -1070,7 +1092,9 @@ $("scanBtn").onclick=async()=>{
       const filteredFast=listFast.filter(c=>c.importance>=5 || parts<=2 || c.count>=2);
       characters=(filteredFast.length?filteredFast:listFast).slice(0,8);
       renderChars();
-      $("scanMsg").textContent="完成，共 "+characters.length+" 个主要角色"+(failFast?("（"+failFast+" 段失败跳过）"):"")+"（漏了的人可用上面手动添加补）";
+      if(failedFast.length) $("scanSegSpec").value=failedFast.join(",");
+      else if(specFast) $("scanSegSpec").value="";
+      $("scanMsg").textContent="完成，共 "+characters.length+" 个主要角色"+(failFast?("（第 "+failedFast.join("、")+" 段失败，已填入指定分段，再点扫描只补这几段）"):"")+"（漏了的人可用上面手动添加补）";
       logTo("scanLog","大致扫描完成 → "+characters.length+" 个主要角色","g");
       if(characters.length) saveNovelSession(true);
     }catch(e){
@@ -1083,23 +1107,34 @@ $("scanBtn").onclick=async()=>{
   const size=Math.max(10000,parseInt(els.chunkSize.value)||40000);
 
   // 断点续扫：小说没变、且上次没扫完 → 从上次的位置接着扫
-  const resuming = scanState && scanState.len===text.length && scanState.next < scanState.cap;
+  const specText=$("scanSegSpec").value.trim();
+  const resuming = !specText && scanState && scanState.len===text.length && scanState.next < scanState.cap;
   let chunks, cap, map, startI;
   if(resuming){
     chunks=scanState.chunks; cap=scanState.cap; map=scanState.map; startI=scanState.next;
     logTo("scanLog","从第 "+(startI+1)+"/"+cap+" 段继续扫描…");
   }else{
-    clearLog("scanLog"); characters=[]; selectedNames=[]; extractedCards={}; renderChars(); updateGenBtn();
     chunks=[]; for(let i=0;i<text.length;i+=size) chunks.push(text.slice(i,i+size));
     cap=Math.min(chunks.length, Math.max(1, parseInt(els.scanCap.value)||40));
-    map=new Map(); startI=0;
-    scanState={ len:text.length, chunks, cap, next:0, map };
-    if(chunks.length>cap) logTo("scanLog","小说较长，仅扫描前 "+cap+" 段。","e");
-    logTo("scanLog","共 "+cap+" 段，开始扫描…");
+    if(specText){
+      // 只补选中的段：保留现有名单，合并结果
+      map=new Map(); characters.forEach(c=>map.set(c.name,{...c}));
+      startI=0; scanState={ len:text.length, chunks, cap, next:cap, map };
+      logTo("scanLog","只扫选中分段（共 "+cap+" 段中选）："+specText+"，结果与现有名单合并…");
+    }else{
+      clearLog("scanLog"); characters=[]; selectedNames=[]; extractedCards={}; renderChars(); updateGenBtn();
+      map=new Map(); startI=0;
+      scanState={ len:text.length, chunks, cap, next:0, map };
+      if(chunks.length>cap) logTo("scanLog","小说较长，仅扫描前 "+cap+" 段。","e");
+      logTo("scanLog","共 "+cap+" 段，开始扫描…");
+    }
   }
 
+  const idxs=specText?(parseSegSpec(specText,cap)||[]):Array.from({length:cap-startI},(_,k)=>startI+k);
+  const failedSegs=[];
   try{
-    for(let i=startI;i<cap;i++){
+    for(let pos=0;pos<idxs.length;pos++){
+      const i=idxs[pos];
       if(signal.aborted) break;
       $("scanMsg").innerHTML='<span class="spinner"></span>扫描 '+(i+1)+"/"+cap;
       const stage=$("scanStage").checked;
@@ -1113,7 +1148,7 @@ $("scanBtn").onclick=async()=>{
         "输出 JSON 数组，每个元素形如 {\"name\":\"角色名（可带阶段）\",\"role\":\"一句话身份/作用\",\"importance\":5}。importance 为重要程度整数：5=主角/核心，4=重要角色，3=较重要的配角；低于 3 的不要输出。\n"+
         "直接输出 JSON 数组本身，不要代码块，不要解释。没有重要角色则输出 []。\n\n文本：\n"+chunks[i];
       let rawText="";
-      if(i>startI) await sleep(400); // 段间小间隔，缓解限流
+      if(pos>0) await sleep(400); // 段间小间隔，缓解限流
       try{
         rawText=await retry(
           ()=>chat(userMsgs(prompt),{maxTokens:8000,signal}),
@@ -1122,13 +1157,13 @@ $("scanBtn").onclick=async()=>{
       }
       catch(err){
         if(isAbort(err,signal)){ logTo("scanLog","已停止","e"); break; }
-        logTo("scanLog","第"+(i+1)+"段请求失败："+err.message,"e"); scanState.next=i+1; continue;
+        logTo("scanLog","第"+(i+1)+"段请求失败："+err.message,"e"); failedSegs.push(i+1); scanState.next=i+1; continue;
       }
       const arr=extractJsonArray(rawText);
       if(!Array.isArray(arr)){
         const snip=rawText.trim().replace(/\s+/g," ").slice(0,90);
         logTo("scanLog","第"+(i+1)+"段解析失败，模型返回："+(snip? "「"+snip+"」" : "（空，多半被安全过滤挡了）"),"e");
-        scanState.next=i+1; continue;
+        failedSegs.push(i+1); scanState.next=i+1; continue;
       }
       for(const c of arr){
         const name = (typeof c==="string") ? c : (c&&c.name);
@@ -1147,8 +1182,10 @@ $("scanBtn").onclick=async()=>{
       .filter(c=> cap<=2 ? (c.importance||0)>=3 : ((c.importance||0)>=4 || ((c.importance||0)>=3 && c.count>=2)))
       .sort((a,b)=>((b.importance||0)-(a.importance||0)) || (b.count-a.count));
     renderChars();
-    const doneAll = scanState.next>=cap;
-    if(doneAll){ scanState=null; $("scanMsg").textContent="完成，共 "+characters.length+" 个重要角色（NPC 不在此列）"; }
+    if(failedSegs.length) $("scanSegSpec").value=failedSegs.join(",");
+    else if(specText) $("scanSegSpec").value="";
+    const doneAll = specText ? true : scanState.next>=cap;
+    if(doneAll){ scanState=null; $("scanMsg").textContent="完成，共 "+characters.length+" 个重要角色"+(failedSegs.length?("（第 "+failedSegs.join("、")+" 段失败，已填入指定分段，再点扫描只补这几段）"):"（NPC 不在此列）"); }
     else { $("scanMsg").textContent="已停止，共 "+characters.length+" 个重要角色 · 再点「扫描重要角色」从第 "+(scanState.next+1)+" 段继续"; }
     if(characters.length) saveNovelSession(true);
   }catch(e){
@@ -2024,7 +2061,8 @@ function downloadBlob(text, filename, mime){
 async function wbExtractCore(signal){
   const text=$("novel").value.trim();
   const size=Math.max(10000,parseInt(els.chunkSize.value)||40000);
-  const resuming = wbState && wbState.len===text.length && wbState.next < wbState.cap;
+  const wbSpec=$("wbSegSpec").value.trim();
+  const resuming = !wbSpec && wbState && wbState.len===text.length && wbState.next < wbState.cap;
   let chunks, cap, map, startI;
   if(resuming){
     chunks=wbState.chunks; cap=wbState.cap; map=wbState.map; startI=wbState.next;
@@ -2033,20 +2071,29 @@ async function wbExtractCore(signal){
     chunks=[]; for(let i=0;i<text.length;i+=size) chunks.push(text.slice(i,i+size));
     cap=Math.min(chunks.length, Math.max(1, parseInt(els.scanCap.value)||40));
     map=new Map(); startI=0;
-    wbState={ len:text.length, chunks, cap, next:0, map };
-    if(chunks.length>cap) logTo("wbLog","小说较长，仅提取前 "+cap+" 段。","e");
-    logTo("wbLog","共 "+cap+" 段，开始提取…");
+    if(wbSpec){
+      wbEntries.filter(e=>e.category!=="重要角色").forEach(e=>map.set(e.title,{...e,keys:[...(e.keys||[])]}));
+      wbState={ len:text.length, chunks, cap, next:cap, map };
+      logTo("wbLog","只提取选中分段（共 "+cap+" 段中选）："+wbSpec+"，结果与现有条目合并…");
+    }else{
+      wbState={ len:text.length, chunks, cap, next:0, map };
+      if(chunks.length>cap) logTo("wbLog","小说较长，仅提取前 "+cap+" 段。","e");
+      logTo("wbLog","共 "+cap+" 段，开始提取…");
+    }
   }
 
   const nsfwLine = $("wbNsfw").checked
     ? "可包含成人向的世界观/设定条目，同样只依据原文，不编造。"
     : "不要提取成人 / 性相关内容。";
 
+  const wbIdxs=wbSpec?(parseSegSpec(wbSpec,cap)||[]):Array.from({length:cap-startI},(_,k)=>startI+k);
+  const wbFailed=[];
   try{
-    for(let i=startI;i<cap;i++){
+    for(let pos=0;pos<wbIdxs.length;pos++){
+      const i=wbIdxs[pos];
       if(signal.aborted) break;
       $("wbMsg").innerHTML='<span class="spinner"></span>提取 '+(i+1)+"/"+cap;
-      if(i>startI) await sleep(400);
+      if(pos>0) await sleep(400);
       const prompt=
         "下面是小说的一段。提取其中的「世界观 / 设定」类信息，做成世界书条目。\n"+
         "关注：世界观背景、势力/组织、地点、种族/体系设定、重要概念或规则、历史事件、关键物品等。\n"+
@@ -2063,13 +2110,13 @@ async function wbExtractCore(signal){
           {onWait:(n,code,w)=>logTo("wbLog","第"+(i+1)+"段 HTTP "+code+"，"+(w/1000)+"s 后重试("+n+")","e")});
       }catch(err){
         if(isAbort(err,signal)){ logTo("wbLog","已停止","e"); break; }
-        logTo("wbLog","第"+(i+1)+"段请求失败："+err.message,"e"); wbState.next=i+1; continue;
+        logTo("wbLog","第"+(i+1)+"段请求失败："+err.message,"e"); wbFailed.push(i+1); wbState.next=i+1; continue;
       }
       const arr=extractJsonArray(raw);
       if(!Array.isArray(arr)){
         const snip=raw.trim().replace(/\s+/g," ").slice(0,90);
         logTo("wbLog","第"+(i+1)+"段解析失败，模型返回："+(snip?"「"+snip+"」":"（空，可能被安全过滤挡了）"),"e");
-        wbState.next=i+1; continue;
+        wbFailed.push(i+1); wbState.next=i+1; continue;
       }
       for(const e of arr){
         if(!e||!e.title) continue;
@@ -2090,7 +2137,9 @@ async function wbExtractCore(signal){
     }
     const keptChars=wbEntries.filter(e=>e.category==="重要角色");
     wbEntries=[...keptChars, ...[...map.values()].filter(e=>!keptChars.some(k=>k.title===e.title))];
-    const doneAll = wbState.next>=cap;
+    if(wbFailed.length){ $("wbSegSpec").value=wbFailed.join(","); logTo("wbLog","第 "+wbFailed.join("、")+" 段失败，已填入指定分段，再点生成只补这几段","e"); }
+    else if(wbSpec) $("wbSegSpec").value="";
+    const doneAll = wbSpec ? true : wbState.next>=cap;
     if(!wbEntries.length){ $("wbMsg").textContent=doneAll?"没提取到条目":"已停止"; logTo("wbLog","无结果","e"); if(doneAll) wbState=null; return; }
     $("wbOut").value=buildWbPreview(wbEntries);
     if(doneAll){ wbState=null; logTo("wbLog","提取完成，共 "+wbEntries.length+" 条","g"); }
@@ -2284,17 +2333,22 @@ async function wbPlotCore(signal){
   const chunks=[]; for(let i=0;i<text.length;i+=size) chunks.push(text.slice(i,i+size));
   const cap=Math.min(chunks.length, Math.max(1, parseInt(els.scanCap.value)||40));
   // 断点续跑：同一本书、上次没跑完 → 从上次的段接着来（已生成的剧情条目保留在 wbEntries 里）
-  const resuming = wbPlotState && wbPlotState.len===text.length && wbPlotState.cap===cap && wbPlotState.next<cap;
+  const wbSpec=$("wbSegSpec").value.trim();
+  const resuming = !wbSpec && wbPlotState && wbPlotState.len===text.length && wbPlotState.cap===cap && wbPlotState.next<cap;
   let startI = resuming ? wbPlotState.next : 0;
   if(resuming) logTo("wbLog","剧情分段：从第 "+(startI+1)+"/"+cap+" 段继续…");
   else { wbPlotState={ len:text.length, cap, next:0 }; logTo("wbLog","剧情分段：共 "+cap+" 段，开始…"); }
   const nsfwLine=$("wbNsfw").checked ? "可包含成人向剧情。" : "不必回避剧情，但不要展开露骨性描写。";
   let addedTotal=0;
   try{
-    for(let i=startI;i<cap;i++){
+    const plotIdxs=wbSpec?(parseSegSpec(wbSpec,cap)||[]):Array.from({length:cap-startI},(_,k)=>startI+k);
+    const plotFailed=[];
+    if(wbSpec) logTo("wbLog","剧情只跑选中分段（共 "+cap+" 段中选）："+wbSpec);
+    for(let pos=0;pos<plotIdxs.length;pos++){
+      const i=plotIdxs[pos];
       if(signal.aborted) break;
       $("wbMsg").innerHTML='<span class="spinner"></span>剧情分段 '+(i+1)+"/"+cap;
-      if(i>startI) await sleep(400);
+      if(pos>0) await sleep(400);
       const prompt=
         "下面是小说按顺序的第 "+(i+1)+"/"+cap+" 段。请把这段的剧情按「阶段 / 副本」切分并逐段总结。\n"+
         "每个阶段一条，包含：\n"+
@@ -2310,13 +2364,13 @@ async function wbPlotCore(signal){
           {onWait:(n,code,w)=>logTo("wbLog","第"+(i+1)+"段 HTTP "+code+"，"+(w/1000)+"s 后重试("+n+")","e")});
       }catch(err){
         if(isAbort(err,signal)){ logTo("wbLog","已停止","e"); break; }
-        logTo("wbLog","第"+(i+1)+"段请求失败："+err.message,"e"); wbPlotState.next=i+1; continue;
+        logTo("wbLog","第"+(i+1)+"段请求失败："+err.message,"e"); plotFailed.push(i+1); wbPlotState.next=i+1; continue;
       }
       const arr=extractJsonArray(raw);
       if(!Array.isArray(arr)){
         const snip=String(raw).trim().replace(/\s+/g," ").slice(0,90);
         logTo("wbLog","第"+(i+1)+"段解析失败，模型返回："+(snip?"「"+snip+"」":"（空，多半被安全过滤挡了，或 max_tokens 被思考用光）"),"e");
-        wbPlotState.next=i+1; continue;
+        plotFailed.push(i+1); wbPlotState.next=i+1; continue;
       }
       // 即时写入 wbEntries，停了也保留已生成的
       for(const e of arr){
@@ -2334,7 +2388,9 @@ async function wbPlotCore(signal){
       wbPlotState.next=i+1;
       logTo("wbLog","第"+(i+1)+"段 → 剧情条目累计 "+addedTotal,"g");
     }
-    const doneAll = wbPlotState.next>=cap;
+    if(plotFailed.length){ $("wbSegSpec").value=plotFailed.join(","); logTo("wbLog","剧情第 "+plotFailed.join("、")+" 段失败，已填入指定分段，再点生成只补这几段","e"); }
+    else if(wbSpec) $("wbSegSpec").value="";
+    const doneAll = wbSpec ? true : wbPlotState.next>=cap;
     if(doneAll){ wbPlotState=null; if(addedTotal) logTo("wbLog","剧情分段完成，新增 "+addedTotal+" 条（共 "+wbEntries.length+" 条）","g"); else logTo("wbLog","没提取到剧情","e"); }
     else { $("wbMsg").textContent="剧情分段已停止 · 再点「生成所选世界书」从第 "+(wbPlotState.next+1)+" 段继续"; }
     if(addedTotal) saveHistory({ id:Date.now(), type:"worldbook", time:new Date().toLocaleString(), title:"世界书 · "+wbEntries.length+" 条（含剧情分段）", model:els.model.value.trim(), text:$("wbOut").value });
