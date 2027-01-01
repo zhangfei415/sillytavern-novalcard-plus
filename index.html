@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.16.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.17.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -1544,7 +1544,7 @@ $("wbUserReplaceName").addEventListener("input", refreshWbPreviewIfAny);
 function userReplaceName(){ return $("userReplace").checked ? $("userReplaceName").value.trim() : ""; }
 function becomeName(){ const el=$("userBecome"); return (el&&el.checked) ? $("userBecomeName").value.trim() : ""; }
 function becomeNames(){
-  const rn=becomeName()||wbReplaceNameSafe();
+  const rn=becomeName();   // 只有勾了「让 user 成为某个角色」才替换，没勾一律不换
   if(!rn) return [];
   const names=new Set([rn]);
   charNames(rn).forEach(n=>names.add(n));
