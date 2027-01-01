@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.18.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.19.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -521,12 +521,25 @@
   <div class="card">
     <h2><span class="idx">09</span> 打包导出</h2>
     <p class="hint">流程最后一步：把上面生成好的角色卡、世界书、文风打包成一张<b>酒馆可直接导入的完整角色卡</b>（世界书内嵌绑定，文风自动写入条目）。角色描述只放标了「角色描述」的人，绿灯/蓝灯角色各自一条进内嵌世界书，不再全挤在描述里。缺哪部分就只打包已有的。</p>
+    <div class="field" style="margin-bottom:10px">
+      <label>角色卡命名（留空用角色名；导出文件名和卡内名字都用这个）</label>
+      <input type="text" id="cardNameInput" class="mono" placeholder="如：林小满 · 少年篇" autocomplete="off" style="width:100%">
+    </div>
+    <div class="field" style="margin-bottom:10px">
+      <label>卡面图片（导出 PNG 时用；不选则自动生成一张带名字的卡面）</label>
+      <div class="btnrow" style="margin-top:0;align-items:center">
+        <input type="file" id="cardCoverInput" accept="image/*">
+        <img id="cardCoverPreview" alt="" style="display:none;width:64px;height:96px;object-fit:cover;border-radius:8px">
+        <button class="ghost" id="cardCoverClear" type="button" style="display:none">去掉卡面</button>
+      </div>
+    </div>
     <div class="btnrow">
       <button class="primary" id="fullCardBtn" type="button">导出完整角色卡 .json</button>
+      <button class="primary" id="fullCardPngBtn" type="button">导出角色卡 .png（带卡面）</button>
       <span id="fullCardMsg" class="faint" style="font-size:12px"></span>
     </div>
     <div class="warnbox" style="margin-top:12px">
-      导入酒馆：角色管理 → 导入角色，选这个 .json，角色卡 + 绑定的世界书 + 文风一并到位。世界书名称可在上面「生成世界书」那栏填。
+      导入酒馆：角色管理 → 导入角色，选导出的 .json 或 .png，角色卡 + 绑定的世界书 + 文风一并到位；PNG 就是带卡面的角色卡，数据藏在图片里。世界书名称可在上面「生成世界书」那栏填。
     </div>
   </div>
 
@@ -2554,7 +2567,7 @@ function buildFullCard(){
   const rawText=$("output").value.trim();
   if(!rawText && !wbEntries.some(e=>e.category==="重要角色")) return null;
   const cardText=replaceBecomeText(descriptionTextFromOutput());   // 只放标了「角色描述」的人
-  const name = (selectedNames.find(n=>destOf(n)==="desc") || selectedNames[0]) || parseCardName(rawText) || "角色";
+  const name = $("cardNameInput").value.trim() || (selectedNames.find(n=>destOf(n)==="desc") || selectedNames[0]) || parseCardName(rawText) || "角色";
   // 汇总世界书条目：世界书 + 文风（若有）
   const entries = wbEntries.slice();
   const styleText=$("styleOut").value.trim();
@@ -2580,6 +2593,70 @@ $("fullCardBtn").onclick=()=>{
   downloadBlob(JSON.stringify(card,null,2), fn, "application/json");
   const parts=[]; if(card.data.character_book){ parts.push("世界书 "+card.data.character_book.entries.length+" 条"); } if(card.data.first_mes){ parts.push("开场白"); }
   flash($("fullCardMsg"),"已导出：描述 "+descN+" 人"+(wbCharN?(" · 世界书角色 "+wbCharN+" 条"):"")+(parts.length?("（含"+parts.join("、")+"）"):""));
+};
+
+// ---------- 卡面 + PNG 角色卡导出（数据以 tEXt chunk 嵌入 PNG，酒馆可直接导入） ----------
+let cardCoverImg=null;
+$("cardCoverInput").addEventListener("change",e=>{
+  const f=e.target.files&&e.target.files[0]; if(!f) return;
+  const url=URL.createObjectURL(f); const img=new Image();
+  img.onload=()=>{ cardCoverImg=img; const pv=$("cardCoverPreview"); pv.src=url; pv.style.display="block"; $("cardCoverClear").style.display=""; };
+  img.onerror=()=>{ flash($("fullCardMsg"),"这张图读不出来，换一张试试",true); };
+  img.src=url;
+});
+$("cardCoverClear").onclick=()=>{ cardCoverImg=null; $("cardCoverInput").value=""; $("cardCoverPreview").style.display="none"; $("cardCoverClear").style.display="none"; };
+function crc32(bytes){
+  let table=crc32._t;
+  if(!table){ table=crc32._t=[]; for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); table[n]=c>>>0; } }
+  let crc=0xFFFFFFFF;
+  for(let i=0;i<bytes.length;i++) crc=table[(crc^bytes[i])&0xFF]^(crc>>>8);
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function pngTextChunk(keyword,text){
+  const enc=new TextEncoder();
+  const data=new Uint8Array([...enc.encode(keyword),0,...enc.encode(text)]);
+  const type=enc.encode("tEXt");
+  const out=new Uint8Array(12+data.length);
+  const dv=new DataView(out.buffer);
+  dv.setUint32(0,data.length); out.set(type,4); out.set(data,8);
+  dv.setUint32(8+data.length,crc32(new Uint8Array([...type,...data])));
+  return out;
+}
+$("fullCardPngBtn").onclick=async()=>{
+  const card=buildFullCard();
+  if(!card){ flash($("fullCardMsg"),"请先在上面生成角色卡",true); return; }
+  try{
+    const W=512,H=768,canvas=document.createElement("canvas"); canvas.width=W; canvas.height=H;
+    const ctx=canvas.getContext("2d");
+    if(cardCoverImg){
+      const scale=Math.max(W/cardCoverImg.width,H/cardCoverImg.height);
+      const w=cardCoverImg.width*scale,h=cardCoverImg.height*scale;
+      ctx.drawImage(cardCoverImg,(W-w)/2,(H-h)/2,w,h);
+    }else{
+      const g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,"#2b2118"); g.addColorStop(1,"#57412a");
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle="#f3e5cf"; ctx.textAlign="center"; ctx.font="bold 44px sans-serif";
+      ctx.fillText(card.name||"角色",W/2,H/2,440);
+      ctx.font="20px sans-serif"; ctx.fillStyle="#cbb894"; ctx.fillText("角色卡",W/2,H/2+48);
+    }
+    const pngBlob=await new Promise(r=>canvas.toBlob(r,"image/png"));
+    const buf=new Uint8Array(await pngBlob.arrayBuffer());
+    const jsonBytes=new TextEncoder().encode(JSON.stringify(card));
+    let bin=""; for(let i=0;i<jsonBytes.length;i+=0x8000) bin+=String.fromCharCode.apply(null,jsonBytes.subarray(i,i+0x8000));
+    const b64=btoa(bin);
+    const chunks=[pngTextChunk("chara",b64),pngTextChunk("ccv3",b64)];
+    const iend=buf.slice(buf.length-12), head=buf.slice(0,buf.length-12);
+    const total=head.length+chunks.reduce((a,c)=>a+c.length,0)+iend.length;
+    const out=new Uint8Array(total); let off=0;
+    out.set(head,off); off+=head.length;
+    chunks.forEach(c=>{ out.set(c,off); off+=c.length; });
+    out.set(iend,off);
+    const fn=(card.name||"角色").replace(/[\\/:*?"<>|、]/g,"_")+".png";
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([out],{type:"image/png"})); a.download=fn; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    flash($("fullCardMsg"),"已导出 PNG 角色卡："+fn+"（酒馆导入角色选这张图即可）");
+  }catch(e){ flash($("fullCardMsg"),"PNG 导出失败："+e.message,true); }
 };
 
 // 共享背景 / 世界大纲：把多角色共同的时代背景、共同经历抽成一条常驻条目
