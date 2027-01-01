@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.20.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.21.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -160,6 +160,7 @@
         <label>附加系统提示 —— 会加在每次请求最前面，对扫描 / 生成 / 世界书 / 文风都生效。留空则用工具内置提示词。</label>
         <textarea id="sysPrefix" rows="4" placeholder="在此写你自己的附加指令（例如自定义输出规范、语气要求等）。这里写什么由你决定，工具原样发送给你所填的接口。"></textarea>
         <label class="toggle" style="margin-top:8px"><input type="checkbox" id="jailbreakMode"> 破限模式（成人向虚构小说整理：减少拒绝/截断，拒绝时自动换说法重试）</label>
+        <label class="toggle" style="margin-top:8px"><input type="checkbox" id="maskMode"> 敏感词转义防路由（露骨词换拼音发出、返回再还原；中转老拦截时打开）</label>
         <div class="btnrow" style="margin-top:8px;align-items:center">
           <span class="faint" style="font-size:12px">导入酒馆预设/破限词（.json 预设或 .txt，内容填入上方附加提示）：</span>
           <input type="file" id="presetImport" accept=".json,.txt">
@@ -688,6 +689,7 @@ $("apiDel").onclick=()=>{
 $("saveCfg").onclick=saveCfg;
 els.sysPrefix.addEventListener("input",()=>store.set("cc_sysPrefix", els.sysPrefix.value));
 { const jb=$("jailbreakMode"); if(jb){ jb.checked=store.get("cc_jailbreak")==="1"; jb.addEventListener("change",()=>store.set("cc_jailbreak",jb.checked?"1":"0")); } }
+{ const mk=$("maskMode"); if(mk){ mk.checked=store.get("cc_mask")==="1"; mk.addEventListener("change",()=>store.set("cc_mask",mk.checked?"1":"0")); } }
 $("presetImport").addEventListener("change",async e=>{
   const f=e.target.files&&e.target.files[0]; if(!f) return;
   try{
@@ -829,6 +831,7 @@ async function geminiChat(messages,{maxTokens,signal}){
   return txt;
 }
 async function geminiStream(messages,{maxTokens,onDelta,signal}){
+  messages=maskMessages(messages);
   const url=gbase()+"/v1beta/models/"+encodeURIComponent(els.model.value.trim())+":streamGenerateContent?alt=sse";
   const res=await fetchWithTimeout(url,{ method:"POST",signal,headers:gheaders(),body:JSON.stringify(toGemini(messages,maxTokens)) });
   if(!res.ok){ let t=""; try{t=await res.text();}catch(e){} throw new Error("HTTP "+res.status+" "+t.slice(0,300)); }
@@ -849,7 +852,37 @@ async function geminiStream(messages,{maxTokens,onDelta,signal}){
   return full;
 }
 
+const MASK_PAIRS=[
+["性交","xing1 jiao1"],["做爱","zuo4 ai4"],["阴茎","yin1 jing1"],["阴道","yin1 dao4"],["阴蒂","yin1 di4"],
+["乳房","ru3 fang2"],["乳头","ru3 tou2"],["裸体","luo3 ti3"],["裸露","luo3 lu4"],["呻吟","shen1 yin2"],
+["高潮","gao1 chao2"],["射精","she4 jing1"],["精液","jing1 ye4"],["淫荡","yin2 dang4"],["淫乱","yin2 luan4"],
+["色情","se4 qing2"],["情欲","qing2 yu4"],["欲望","yu4 wang4"],["挑逗","tiao3 dou4"],["调情","tiao2 qing2"],
+["亲吻","qin1 wen3"],["接吻","jie1 wen3"],["抚摸","fu3 mo1"],["揉捏","rou2 nie1"],["插入","cha1 ru4"],
+["抽插","chou1 cha1"],["湿润","shi1 run4"],["喘息","chuan3 xi1"],["娇喘","jiao1 chuan3"],["媚眼","mei4 yan3"],
+["春宫","chun1 gong1"],["房事","fang2 shi4"],["圆房","yuan2 fang2"],["洞房","dong4 fang2"],["侍寝","shi4 qin3"],
+["宠幸","chong3 xing4"],["临幸","lin2 xing4"],["亵玩","xie4 wan2"],["猥亵","wei3 xie4"],["强奸","qiang2 jian1"],
+["强暴","qiang2 bao4"],["凌辱","ling2 ru3"],["调教","tiao2 jiao4"],["捆绑","kun3 bang3"],["鞭打","bian1 da3"],
+["裸","luo3"],["淫","yin2"],["欲","yu4"]
+];
+function maskOn(){ const el=$("maskMode"); return !!(el&&el.checked); }
+function maskText(t){
+  if(!t||!maskOn()) return t;
+  let out=String(t);
+  MASK_PAIRS.forEach(([w,py])=>{ out=out.split(w).join("["+py+"]"); });
+  return out;
+}
+function unmaskText(t){
+  if(!t) return t;
+  let out=String(t);
+  MASK_PAIRS.forEach(([w,py])=>{ out=out.split("["+py+"]").join(w); });
+  return out;
+}
+function maskMessages(messages){
+  if(!maskOn()) return messages;
+  return messages.map(m=>({...m,content:typeof m.content==="string"?maskText(m.content):m.content}));
+}
 async function chatOnce(messages, {maxTokens=1500, signal}={}){
+  messages=maskMessages(messages);
   if(fmt()==="gemini") return geminiChat(messages,{maxTokens,signal});
   const res=await fetchWithTimeout(endpoint(),{
     method:"POST",signal,
@@ -895,7 +928,7 @@ async function chat(messages,{maxTokens=1500,signal}={}){
       out+=more;
     }catch(e){ if(isAbort(e,signal)) throw e; break; }
   }
-  return out;
+  return unmaskText(out);
 }
 // 记录上一次请求的结束原因（用于检测 max_tokens 截断）
 let lastFinish="";
@@ -970,17 +1003,17 @@ async function generate(messages,{maxTokens,useStream,signal,onText,onWait,maxCo
         ]);
     let part="";
     if(useStream){
-      try{ part=await retry(()=>chatStream(msgs,{maxTokens,onDelta:(f)=>{ onText&&onText(full+f); },signal}),{onWait}); }
+      try{ part=await retry(()=>chatStream(msgs,{maxTokens,onDelta:(f)=>{ onText&&onText(unmaskText(full+f)); },signal}),{onWait}); }
       catch(err){ if(isAbort(err,signal)) throw err; part=await retry(()=>chat(msgs,{maxTokens,signal}),{onWait}); }
     }else{
       part=await retry(()=>chat(msgs,{maxTokens,signal}),{onWait});
     }
     full += part;
-    onText && onText(full);
+    onText && onText(unmaskText(full));
     if(!wasTruncated()) break;                 // 写完了
     if(round<maxCont && logEl) logTo(logEl,(label?label+"：":"")+"内容较长，自动续写("+(round+1)+")…","g");
   }
-  return full;
+  return unmaskText(full);
 }
 
 $("testCfg").onclick=async()=>{
@@ -1599,6 +1632,7 @@ function collectContext(name, extra){
 
 // ---------- 流式请求 ----------
 async function chatStream(messages,{maxTokens=4000,onDelta,signal}={}){
+  messages=maskMessages(messages);
   if(fmt()==="gemini") return geminiStream(messages,{maxTokens,onDelta,signal});
   const res=await fetchWithTimeout(endpoint(),{
     method:"POST",signal,
