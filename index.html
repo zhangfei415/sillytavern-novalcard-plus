@@ -9,10 +9,10 @@
 <title>角色卡提取工具</title>
 <style>
   :root{
-    --bg:#f4f8f0; --panel:#ffffff; --panel-2:#eef6e9;
+    --bg:#eefaee; --panel:#fffef8; --panel-2:#f2f8ec;
     --line:rgba(90,140,90,.18); --line-strong:rgba(90,140,90,.35);
     --text:#2f3d2f; --muted:#5f7260; --faint:#8ba08c;
-    --gold:#5da85f; --gold-dim:#4c9150; --pink:#f2a7bb; --pink-dim:#e58aa5;
+    --gold:#3d9b4f; --gold-dim:#2f7d3e; --pink:#f6c6d3; --pink-dim:#e58aa5;
     --danger:#d96a5f; --ok:#4c9150; --radius:14px;
     --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
@@ -33,8 +33,8 @@
   header .sub{color:var(--muted);font-size:13px}
   header .rule{height:1px;background:linear-gradient(90deg,var(--gold-dim),transparent);margin-top:16px}
 
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;margin-bottom:18px}
-  .card h2{font-size:14px;font-weight:600;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:18px;box-shadow:0 6px 24px rgba(61,155,79,.10)}
+  .card h2{font-size:17px;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:8px;font-family:"Songti SC","STSong","SimSun",serif;letter-spacing:.5px}
   .card h2 .idx{color:var(--gold);font-family:var(--mono);font-size:12px}
   .card .hint{color:var(--faint);font-size:12.5px;margin:0 0 16px}
 
@@ -54,7 +54,7 @@
     border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);padding:10px 16px;transition:all .15s}
   button:hover{border-color:var(--gold-dim)}
   button:disabled{opacity:.45;cursor:not-allowed}
-  button.primary{background:linear-gradient(180deg,var(--pink),var(--pink-dim));border-color:var(--pink-dim);color:#4a2432;font-weight:600}
+  button.primary{background:linear-gradient(180deg,#57b368,var(--gold));border-color:var(--gold-dim);color:#fff;font-weight:600}
   button.primary:hover{filter:brightness(1.05)}
   button.ghost{background:transparent}
   button.mini{padding:3px 10px;font-size:11px;font-weight:500;border-radius:6px;vertical-align:1px}
@@ -126,6 +126,8 @@
   .book .del{position:absolute;top:8px;right:8px;padding:2px 8px;font-size:11px}
   .card.page-hidden{display:none}
   .wrap header{display:none}
+  .card.api-panel{display:none;position:fixed;inset:64px 12px 76px;z-index:65;overflow:auto;max-width:760px;margin:0 auto}
+  .card.api-panel.open{display:block;box-shadow:0 18px 60px rgba(0,0,0,.28)}
 </style>
 </head>
 <body>
@@ -133,6 +135,7 @@
   <button class="ghost" id="drawerBtn" type="button">☰ 步骤</button>
   <div class="ttl" id="topTitle">角色卡提取工具</div>
   <button class="ghost" id="shelfBtn" type="button">书架</button>
+  <button class="ghost" id="apiBtn" type="button">⚙ 接口</button>
   <button class="ghost" id="themeBtn" type="button">夜间</button>
 </div>
 <div id="progressWrap"><div id="progressBar"></div></div>
@@ -143,7 +146,8 @@
     <h1 style="font-size:22px;margin:0 0 6px">我的书架</h1>
     <div class="sub" style="color:var(--muted);font-size:13px">每本书一个项目，点开接着弄；进度自动保存。</div>
     <div class="btnrow"><button class="primary" id="newBookBtn" type="button">＋ 新建角色卡</button>
-    <button class="ghost" id="themeBtn2" type="button">日夜切换</button></div>
+    <button class="ghost" id="themeBtn2" type="button">日夜切换</button>
+    <button class="ghost" id="apiBtn2" type="button">⚙ 接口设置</button></div>
   </div>
   <div class="shelf-grid" id="shelfGrid"></div>
 </div>
@@ -153,7 +157,7 @@
 </div>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.28.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.29.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -3546,8 +3550,10 @@ $("shelfBtn").onclick=async()=>{ await asSave(); await renderShelf(); $("shelf")
 })();
 
 // ==================== 一页一步 + 抽屉 + 日夜 ====================
-const pageCards=[...document.querySelectorAll(".wrap > .card")];
-const pageTitles=pageCards.map(c=>{ const h=c.querySelector("h2"); return h?h.textContent.trim():"步骤"; });
+const allCards=[...document.querySelectorAll(".wrap > .card")];
+const apiCard=allCards[0]; apiCard.classList.add("api-panel");
+const pageCards=allCards.slice(1);
+const pageTitles=pageCards.map((c,i)=>{ const h=c.querySelector("h2"); const t=h?h.textContent.trim().replace(/^\d+\s*/,""):"步骤"; return String(i+1).padStart(2,"0")+" "+t; });
 let curPage=0;
 function pageDone(i){
   const t=pageTitles[i]||"";
@@ -3596,6 +3602,9 @@ function applyTheme(t){
   localStorage.setItem("cc_theme",t);
 }
 function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==="dark"?"light":"dark"); }
+function toggleApi(){ apiCard.classList.toggle("open"); }
+$("apiBtn").onclick=toggleApi;
+$("apiBtn2").onclick=()=>{ $("shelf").classList.remove("open"); apiCard.classList.add("open"); };
 $("themeBtn").onclick=toggleTheme;
 $("themeBtn2").onclick=toggleTheme;
 applyTheme(localStorage.getItem("cc_theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"));
