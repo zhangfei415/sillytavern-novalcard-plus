@@ -103,7 +103,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.13.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.14.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -195,7 +195,7 @@
   <!-- 3. 角色 -->
   <div class="card">
     <h2><span class="idx">03</span> 选择角色</h2>
-    <p class="hint"><b>大致扫描</b>（默认）：从全书均匀抽几段、一次请求只列<b>主要几个角色</b>（最多 8 个），快很多；<b>详细扫描</b>：逐段细扫，列得更全但慢。点「扫描重要角色」只列<b>戏份较重的重要角色</b>（主角、核心配角、重要反派等），NPC / 龙套不在这里列，后面 06「配角群像」再处理，且会自动避开这里已选、已提取的人，不重复。戏份不多但很关键的人，用下面手动添加补进来。选中角色后，每个人都能单独选<b>去向</b>（角色描述 / 世界书绿灯 / 世界书蓝灯）和<b>人设模板</b>；不单独选模板就跟随 04 的模板（默认即默认模板）。同一角色因昵称没合并时，选中它们点「合并所选」。</p>
+    <p class="hint"><b>大致扫描</b>（默认）：全书均匀分段逐段扫、只列<b>主要几个角色</b>（最多 8 个），比详细扫描快很多；<b>详细扫描</b>：逐段细扫，列得更全但慢。点「扫描重要角色」只列<b>戏份较重的重要角色</b>（主角、核心配角、重要反派等），NPC / 龙套不在这里列，后面 06「配角群像」再处理，且会自动避开这里已选、已提取的人，不重复。戏份不多但很关键的人，用下面手动添加补进来。选中角色后，每个人都能单独选<b>去向</b>（角色描述 / 世界书绿灯 / 世界书蓝灯）和<b>人设模板</b>；不单独选模板就跟随 04 的模板（默认即默认模板）。同一角色因昵称没合并时，选中它们点「合并所选」。</p>
     <div class="field" style="margin-bottom:12px">
       <label>手动添加角色（防漏：戏份少但重要的人填这里；用原文里的准确称呼，多个用逗号 / 空格分隔）</label>
       <div class="btnrow" style="margin-top:0">
@@ -986,66 +986,82 @@ $("scanBtn").onclick=async()=>{
 
   setRunning(btn,true);
   const signal=runSignal();
-  // 快速扫描：全书均匀抽样、一次请求，只列主要几个角色
+  // 大致扫描：全书均匀分段逐段扫（每段约2万字、最多12段、3段并行），只列主要几个角色
   if($("scanFast") && $("scanFast").checked){
     clearLog("scanLog"); characters=[]; selectedNames=[]; extractedCards={}; scanState=null; renderChars(); updateGenBtn();
-    const PARTS=6;
-    const makeSample=(budget)=>{
-      if(text.length<=budget) return text;
-      const each=Math.floor(budget/PARTS), pieces=[];
-      for(let k=0;k<PARTS;k++){
-        const start=Math.floor((text.length-each)*k/(PARTS-1));
-        pieces.push("【抽样 "+(k+1)+"/"+PARTS+"】\n"+text.slice(start,start+each));
+    const CHUNK=20000, MAXPARTS=12;
+    const parts=Math.max(1,Math.min(MAXPARTS,Math.ceil(text.length/CHUNK)));
+    const slices=[];
+    if(text.length<=CHUNK*MAXPARTS){
+      for(let k=0;k<parts;k++) slices.push(text.slice(k*CHUNK,(k+1)*CHUNK));
+    }else{
+      for(let k=0;k<parts;k++){
+        const st=Math.floor((text.length-CHUNK)*k/(parts-1));
+        slices.push(text.slice(st,st+CHUNK));
       }
-      return pieces.join("\n\n……\n\n");
-    };
+    }
     const stageLineFast = $("scanStage").checked
       ? "若某个主要角色在文中有明显不同的人生阶段，请分别列出并在名字后加括号标注阶段。\n" : "";
-    const makePromptFast=(sample)=>
-      "下面是从一本小说全书均匀抽取的若干片段（短篇则为全文）。只列出**最主要的几个角色**：主角、核心配角、主要反派，最多 8 个，宁缺毋滥。\n"+
-      "**不要**列普通配角、NPC、龙套、路人、只被提名的人。只在单个片段出现、看不出贯穿主线的人不要列。\n"+
+    const makePromptFast=(sample,k)=>
+      "下面是一本小说的第 "+(k+1)+"/"+parts+" 段文本。只列出其中**最主要的几个角色**：主角、核心配角、主要反派，最多 8 个，宁缺毋滥。\n"+
+      "**不要**列普通配角、NPC、龙套、路人、只被提名的人、单场景功能人物。\n"+
       stageLineFast+
       "输出 JSON 数组，每个元素形如 {\"name\":\"角色名\",\"role\":\"一句话身份/作用\",\"importance\":5}。importance 只能是 5（主角/核心）或 4（主要角色）。\n"+
-      "直接输出 JSON 数组本身，不要代码块，不要解释。\n\n文本：\n"+sample;
+      "直接输出 JSON 数组本身，不要代码块，不要解释。没有主要角色则输出 []。\n\n文本：\n"+sample;
     try{
       $("scanMsg").innerHTML='<span class="spinner"></span>大致扫描主要角色…';
-      // 抽样量逐档减小自动重试：上下文太长导致模型失败时，自动换更小的抽样
-      let arrFast=null, lastErr=null;
-      for(const budget of [24000,12000,6000]){
-        if(signal.aborted) break;
-        const sample=makeSample(budget);
-        logTo("scanLog","大致扫描：全书抽样约 "+sample.length+" 字，一次请求，只列主要几个角色…");
-        try{
-          const rawFast=await retry(
-            ()=>chat(userMsgs(makePromptFast(sample)),{maxTokens:2000,signal}),
-            {onWait:(n,code,w)=>logTo("scanLog","HTTP "+code+"，"+(w/1000)+"s 后重试("+n+")","e")}
-          );
-          arrFast=extractJsonArray(rawFast);
-          if(Array.isArray(arrFast)) break;
-          lastErr=new Error("模型返回解析失败");
-          logTo("scanLog","这次返回解析失败，自动减小抽样重试…","e");
-        }catch(err){
-          if(isAbort(err,signal)) throw err;
-          lastErr=err;
-          logTo("scanLog","这次失败（"+err.message+"），自动减小抽样重试…","e");
+      const cover = text.length<=CHUNK*MAXPARTS ? "全书逐段扫" : "全书均匀取段扫";
+      logTo("scanLog","大致扫描："+cover+"，共 "+parts+" 段（每段约 "+Math.round(slices[0].length/1000)+" 千字），只列主要几个角色…");
+      const mapFast=new Map();
+      let doneFast=0, failFast=0, nextFast=0;
+      const scanSlice=async(k)=>{
+        let arr=null,lastErr=null;
+        for(const sample of [slices[k], slices[k].slice(0,10000)]){
+          try{
+            const raw=await retry(
+              ()=>chat(userMsgs(makePromptFast(sample,k)),{maxTokens:2000,signal}),
+              {onWait:(n,code,w)=>logTo("scanLog","第"+(k+1)+"段 HTTP "+code+"，"+(w/1000)+"s 后重试("+n+")","e")}
+            );
+            arr=extractJsonArray(raw);
+            if(Array.isArray(arr)) break;
+            lastErr=new Error("模型返回解析失败");
+          }catch(err){
+            if(isAbort(err,signal)) throw err;
+            lastErr=err;
+          }
         }
-      }
-      if(!Array.isArray(arrFast)) throw (lastErr||new Error("大致扫描失败，可改用详细扫描"));
-      const seenFast=new Set();
-      characters=arrFast.map(c=>{
-        const name=(typeof c==="string")?c:(c&&c.name);
-        const key=name?String(name).trim():"";
-        if(!key||seenFast.has(key)) return null;
-        seenFast.add(key);
-        const imp=Math.max(4,Math.min(5,parseInt(c&&c.importance)||4));
-        return {name:key,role:(c&&c.role)?String(c.role).trim():"",count:0,aliases:[],importance:imp,fast:true};
-      }).filter(Boolean).sort((a,b)=>(b.importance-a.importance)).slice(0,8);
+        doneFast++;
+        if(!Array.isArray(arr)){
+          failFast++;
+          logTo("scanLog","第"+(k+1)+"/"+parts+"段失败（"+(lastErr?lastErr.message:"未知")+"），跳过","e");
+          return;
+        }
+        for(const c of arr){
+          const name=(typeof c==="string")?c:(c&&c.name);
+          const key=name?String(name).trim():"";
+          if(!key) continue;
+          const imp=Math.max(4,Math.min(5,parseInt(c&&c.importance)||4));
+          const role=(c&&c.role)?String(c.role).trim():"";
+          if(mapFast.has(key)){ const ex=mapFast.get(key); ex.count++; ex.importance=Math.max(ex.importance,imp); if(!ex.role&&role) ex.role=role; }
+          else mapFast.set(key,{name:key,role,count:1,aliases:[],importance:imp,fast:true});
+        }
+        $("scanMsg").innerHTML='<span class="spinner"></span>大致扫描 '+doneFast+"/"+parts;
+        logTo("scanLog","第"+(k+1)+"/"+parts+"段完成 → 累计 "+mapFast.size+" 个主要角色候选","g");
+      };
+      const workers=Array.from({length:Math.min(3,parts)},async()=>{
+        while(nextFast<parts && !signal.aborted){ const k=nextFast++; await scanSlice(k); }
+      });
+      await Promise.all(workers);
+      if(signal.aborted) throw new Error("__aborted__");
+      let listFast=[...mapFast.values()].sort((a,b)=>(b.importance-a.importance)||(b.count-a.count));
+      const filteredFast=listFast.filter(c=>c.importance>=5 || parts<=2 || c.count>=2);
+      characters=(filteredFast.length?filteredFast:listFast).slice(0,8);
       renderChars();
-      $("scanMsg").textContent="完成，共 "+characters.length+" 个主要角色（漏了的人可用上面手动添加补）";
+      $("scanMsg").textContent="完成，共 "+characters.length+" 个主要角色"+(failFast?("（"+failFast+" 段失败跳过）"):"")+"（漏了的人可用上面手动添加补）";
       logTo("scanLog","大致扫描完成 → "+characters.length+" 个主要角色","g");
       if(characters.length) saveNovelSession(true);
     }catch(e){
-      if(isAbort(e,signal)){ logTo("scanLog","已停止","e"); $("scanMsg").textContent="已停止"; }
+      if(isAbort(e,signal)||e.message==="__aborted__"){ logTo("scanLog","已停止","e"); $("scanMsg").textContent="已停止"; }
       else { logTo("scanLog","错误："+e.message,"e"); $("scanMsg").textContent=""; }
     }finally{ setRunning(btn,false); }
     return;
