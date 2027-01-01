@@ -9,20 +9,20 @@
 <title>角色卡提取工具</title>
 <style>
   :root{
-    --bg:#eefaee; --panel:#fffef8; --panel-2:#f2f8ec;
-    --line:rgba(90,140,90,.18); --line-strong:rgba(90,140,90,.35);
-    --text:#2f3d2f; --muted:#5f7260; --faint:#8ba08c;
-    --gold:#3d9b4f; --gold-dim:#2f7d3e; --pink:#f6c6d3; --pink-dim:#e58aa5;
-    --danger:#d96a5f; --ok:#4c9150; --radius:14px;
+    --bg:#f5f5f4; --panel:#ffffff; --panel-2:#fafaf9;
+    --line:rgba(0,0,0,.08); --line-strong:rgba(0,0,0,.16);
+    --text:#1c1c1e; --muted:#6e6e73; --faint:#a1a1a6;
+    --gold:#3a3a3c; --gold-dim:#1c1c1e; --pink:#e8e8ea; --pink-dim:#c7c7cc;
+    --danger:#c0392b; --ok:#3a7d44; --radius:14px;
     --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
     --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   }
   html[data-theme="dark"]{
-    --bg:#16211a; --panel:#1e2d23; --panel-2:#26382c;
-    --line:rgba(180,220,180,.14); --line-strong:rgba(180,220,180,.28);
-    --text:#e6f2e4; --muted:#a9c2ab; --faint:#7d967f;
-    --gold:#8fd694; --gold-dim:#6db877; --pink:#e58aa5; --pink-dim:#c96f8c;
-    --danger:#e58a7d; --ok:#8fd694;
+    --bg:#111113; --panel:#1c1c1f; --panel-2:#26262a;
+    --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.18);
+    --text:#f2f2f4; --muted:#aeaeb4; --faint:#7c7c82;
+    --gold:#e8e8ea; --gold-dim:#ffffff; --pink:#3a3a3e; --pink-dim:#55555a;
+    --danger:#e58a7d; --ok:#7fc98a;
   }
   *{box-sizing:border-box}
   html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6}
@@ -33,15 +33,15 @@
   header .sub{color:var(--muted);font-size:13px}
   header .rule{height:1px;background:linear-gradient(90deg,var(--gold-dim),transparent);margin-top:16px}
 
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;margin-bottom:18px;box-shadow:0 6px 24px rgba(61,155,79,.10)}
-  .card h2{font-size:17px;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:8px;font-family:"Songti SC","STSong","SimSun",serif;letter-spacing:.5px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:14px}
+  .card h2{font-size:17px;font-weight:700;margin:0 0 6px;display:flex;align-items:center;gap:8px;letter-spacing:.2px}
   .card h2 .idx{color:var(--gold);font-family:var(--mono);font-size:12px}
   .card .hint{color:var(--faint);font-size:12.5px;margin:0 0 16px}
 
   label{display:block;font-size:12.5px;color:var(--muted);margin:0 0 6px}
   input[type=text],input[type=password],input[type=number],textarea,select{
     width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:9px;
-    color:var(--text);font-family:var(--sans);font-size:14px;padding:10px 12px;outline:none;transition:border-color .15s}
+    color:var(--text);font-family:var(--sans);font-size:14px;padding:9px 11px;outline:none;transition:border-color .15s}
   input:focus,textarea:focus,select:focus{border-color:var(--gold-dim)}
   textarea{resize:vertical;line-height:1.55}
   .mono{font-family:var(--mono)}
@@ -50,15 +50,15 @@
   .field{margin-bottom:14px}
   .field:last-child{margin-bottom:0}
 
-  button{font-family:var(--sans);font-size:13.5px;font-weight:500;cursor:pointer;border-radius:9px;
-    border:1px solid var(--line-strong);background:var(--panel-2);color:var(--text);padding:10px 16px;transition:all .15s}
+  button{font-family:var(--sans);font-size:13px;font-weight:500;cursor:pointer;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel);color:var(--text);padding:7px 13px;transition:all .15s;line-height:1.4}
   button:hover{border-color:var(--gold-dim)}
   button:disabled{opacity:.45;cursor:not-allowed}
-  button.primary{background:linear-gradient(180deg,#57b368,var(--gold));border-color:var(--gold-dim);color:#fff;font-weight:600}
+  button.primary{background:var(--text);border-color:var(--text);color:var(--bg);font-weight:600}
   button.primary:hover{filter:brightness(1.05)}
   button.ghost{background:transparent}
   button.mini{padding:3px 10px;font-size:11px;font-weight:500;border-radius:6px;vertical-align:1px}
-  .btnrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
 
   .toggle{display:flex;align-items:flex-start;gap:10px;cursor:pointer;user-select:none;font-size:13px;color:var(--muted);line-height:1.5}
   .toggle input{appearance:none;-webkit-appearance:none;flex:0 0 auto;width:42px;height:24px;margin:1px 0 0;background:var(--panel-2);border:1px solid var(--line-strong);border-radius:99px;position:relative;cursor:pointer;transition:.15s}
@@ -71,7 +71,7 @@
   .charlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:4px}
   .chip{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;transition:.15s}
   .chip:hover{border-color:var(--gold-dim)}
-  .chip.sel{border-color:var(--pink-dim);background:rgba(242,167,187,.16)}
+  .chip.sel{border-color:var(--text);background:var(--panel-2)}
   .chip .n{font-size:14px;font-weight:600}
   .chip .r{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
   .chip .c{font-size:11px;color:var(--faint);font-family:var(--mono);margin-top:6px}
@@ -99,23 +99,24 @@
   @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
 
   /* --- 一页一步 + 抽屉 + 书架 --- */
-  .wrap{padding-top:76px;padding-bottom:110px}
+  .wrap{padding-top:68px;padding-bottom:96px}
   #topbar{position:fixed;top:0;left:0;right:0;z-index:50;background:var(--panel);border-bottom:1px solid var(--line);
-    display:flex;align-items:center;gap:10px;padding:10px 14px}
+    display:flex;align-items:center;gap:6px;padding:8px 12px}
   #topbar .ttl{font-weight:600;font-size:15px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #progressWrap{position:fixed;top:53px;left:0;right:0;height:3px;background:var(--panel-2);z-index:50}
-  #progressBar{height:100%;background:linear-gradient(90deg,var(--gold),var(--pink));width:0;transition:width .25s}
+  #progressWrap{position:fixed;top:47px;left:0;right:0;height:3px;background:var(--panel-2);z-index:50}
+  #progressBar{height:100%;background:var(--text);width:0;transition:width .25s}
   #drawer{position:fixed;top:0;left:0;bottom:0;width:min(300px,84vw);z-index:70;background:var(--panel);
     border-right:1px solid var(--line);transform:translateX(-105%);transition:transform .25s;overflow:auto;padding:16px}
   #drawer.open{transform:none;box-shadow:0 0 40px rgba(0,0,0,.25)}
   #drawerMask{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.35);display:none}
   #drawerMask.open{display:block}
-  .drawer-item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:8px}
-  .drawer-item.cur{border-color:var(--pink-dim);background:rgba(242,167,187,.16)}
+  .drawer-item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:4px;padding:8px 12px}
+  .drawer-item.cur{border-color:var(--text);background:var(--panel-2)}
   .drawer-item .st{margin-left:auto;font-size:11px;color:var(--faint)}
-  #pageNav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);
-    display:flex;gap:10px;padding:10px 14px}
-  #pageNav button{flex:1}
+  #pageNav{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:50;background:var(--panel);
+    border:1px solid var(--line);border-radius:99px;box-shadow:0 8px 28px rgba(0,0,0,.12);
+    display:flex;gap:6px;padding:6px}
+  #pageNav button{border-radius:99px;padding:7px 18px;border-color:transparent}
   #shelf{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:24px 18px 60px;display:none}
   #shelf.open{display:block}
   .shelf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;max-width:900px;margin:18px auto 0}
@@ -157,7 +158,7 @@
 </div>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.29.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.30.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
