@@ -158,7 +158,7 @@
 </div>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.31.0 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.32.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -184,7 +184,7 @@
     </div>
     <div class="field">
       <label>Base URL（OpenAI 填到 /v1；Gemini 原生填到端口即可，如 http://127.0.0.1:2156）</label>
-      <input type="text" id="baseUrl" class="mono" placeholder="http://localhost:18080" autocomplete="off">
+      <input type="text" id="baseUrl" class="mono" placeholder="例如 https://api.openai.com/v1" autocomplete="off">
     </div>
     <div class="row">
       <div class="field">
@@ -717,7 +717,7 @@ function saveJSON(key,val){ store.set(key, JSON.stringify(val)); }
 
 // ---------- API 配置（多套，可切换） ----------
 const PROFILE_FIELDS=["apiFormat","baseUrl","apiKey","model","temp","maxTok","chunkSize","scanCap","ctxCap","fullCap"];
-function blankProfile(name){ return {name, apiFormat:"openai", baseUrl:"http://localhost:18080", apiKey:"", model:"", temp:"0.4", maxTok:"4000", chunkSize:"40000", scanCap:"40", ctxCap:"90000", fullCap:"120000"}; }
+function blankProfile(name){ return {name, apiFormat:"openai", baseUrl:"", apiKey:"", model:"", temp:"0.4", maxTok:"4000", chunkSize:"40000", scanCap:"40", ctxCap:"90000", fullCap:"120000"}; }
 let apiProfiles = loadJSON("cc_api_profiles", null);
 if(!Array.isArray(apiProfiles) || !apiProfiles.length){
   // 首次：尽量沿用旧的单套设置
@@ -739,7 +739,7 @@ function normalizeLocalUrl(u){
 function applyProfileToFields(){
   const p=apiProfiles[curApiIdx]||blankProfile("默认");
   PROFILE_FIELDS.forEach(k=>{ if(els[k]) els[k].value = (p[k]!==undefined&&p[k]!=="")? p[k] : els[k].value; });
-  if(els.baseUrl) els.baseUrl.value = normalizeLocalUrl(els.baseUrl.value) || "http://localhost:18080";
+  if(els.baseUrl) els.baseUrl.value = normalizeLocalUrl(els.baseUrl.value);
 }
 function persistApi(){ saveJSON("cc_api_profiles", apiProfiles); store.set("cc_cur_api", (apiProfiles[curApiIdx]&&apiProfiles[curApiIdx].name)||""); }
 function saveCfg(){
@@ -1818,8 +1818,14 @@ function applyUserBecome(){
       wbEntries=cleanWbEntries(wbEntries);
       if(wbEntries.length) $("wbOut").value=buildWbPreview(wbEntries);
     }
+    // 后开开关也自动补换已生成内容，不用重生成
+    ["output","fmOut","pnOut","styleOut"].forEach(id=>{ const el=$(id); if(el&&el.value) el.value=replaceBecomeText(el.value); });
+    Object.keys(genDone).forEach(n=>{ genDone[n]=replaceBecomeText(genDone[n]); });
+    Object.keys(extractedCards).forEach(n=>{ extractedCards[n]=replaceBecomeText(extractedCards[n]); });
+    if(typeof greetings!=="undefined") greetings.forEach(g=>{ g.text=replaceBecomeText(g.text); });
+    if(typeof renderGreetings==="function") renderGreetings();
     renderChars(); updateGenBtn();
-    $("userBecomeMsg").textContent="已设定：user 成为「"+nm+"」，她不会被单独提取或写进世界书人物条目。";
+    $("userBecomeMsg").textContent="已设定：user 成为「"+nm+"」，已生成内容里的她已自动换成 {{user}}，也不会出现在世界书人物条目里。";
   }else if(!on){
     $("userReplace").checked=false; $("userReplaceBox").style.display="none";
     $("wbUserReplace").checked=false; $("wbUserReplaceBox").style.display="none";
