@@ -158,7 +158,7 @@
 </div>
 <div class="wrap">
   <header>
-    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.30.1 改版</span></h1>
+    <h1>角色卡提取工具 <span style="font-size:13px;font-weight:500;color:var(--gold);vertical-align:2px">v5.31.0 改版</span></h1>
     <div class="sub">导入小说 · 扫描重要角色 · 每人单独选去向与模板 · 描述/世界书分流导出</div>
     <div class="rule"></div>
   </header>
@@ -3452,6 +3452,7 @@ function asSnapshot(){
     characters, selectedNames, extractedCards, genDone, wbEntries, greetings };
 }
 async function asSave(){
+  if(!$("novel").value.trim()) return;   // 没导入小说不建档
   try{
     const snap=asSnapshot();
     const h=JSON.stringify(snap).length+":"+snap.fields.novel.length+":"+snap.wbEntries.length+":"+snap.greetings.length;
@@ -3510,7 +3511,13 @@ async function renderShelf(){
       list=[projMeta(currentProjId,old)]; await idbSet("projects",list);
     }
   }
-  if(!list.length){ grid.innerHTML='<div class="faint">书架还空着，点「新建角色卡」开始第一本。</div>'; return; }
+  // 清掉没导入小说的空档
+  const kept=[];
+  for(const m of list){ const snap=await idbGet("proj:"+m.id);
+    if(snap&&snap.fields&&snap.fields.novel&&snap.fields.novel.trim()) kept.push(m);
+    else await idbDel("proj:"+m.id); }
+  if(kept.length!==list.length){ list=kept; await idbSet("projects",list); }
+  if(!list.length){ grid.innerHTML='<div class="faint">书架还空着，点「新建角色卡」，导入小说后自动建档。</div>'; return; }
   list.sort((a,b)=>b.time-a.time).forEach(m=>{
     const d=document.createElement("div"); d.className="book";
     d.innerHTML='<div class="bn"></div><div class="bp"></div><div class="bp"></div>';
@@ -3541,7 +3548,6 @@ $("newBookBtn").onclick=async()=>{
   currentProjId="p"+Date.now(); localStorage.setItem("cc_current_proj",currentProjId);
   applySnapshot({fields:{},checks:{},characters:[],selectedNames:[],extractedCards:{},genDone:{},wbEntries:[],greetings:[]});
   $("userBecome").checked=false; $("followLoose").checked=true; $("antiSpoiler").checked=true; applyUserBecome();
-  await asSave(); await renderShelf();
   $("shelf").classList.remove("open"); showPage(0);
 };
 $("shelfBtn").onclick=async()=>{ await asSave(); await renderShelf(); $("shelf").classList.add("open"); };
